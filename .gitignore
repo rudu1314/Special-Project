@@ -1,3 +1,8 @@
+<<<<<<< HEAD
+testfil.txt
+
+=======
+>>>>>>> main
 # ===== Gradle =====
 .gradle/
 build/
@@ -32,4 +37,8 @@ out/
 *.log
 logs/
 .DS_Store
+<<<<<<< HEAD
 Thumbs.db
+=======
+Thumbs.db
+>>>>>>> main
