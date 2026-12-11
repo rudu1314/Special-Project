@@ -1,0 +1,14 @@
+.layout {
+  display: flex;
+  min-height: calc(100vh - 64px);
+}
+
+app-sidebar {
+  width: 240px;
+  flex: 0 0 240px;
+}
+
+main {
+  flex: 1;
+  padding: 24px;
+}
