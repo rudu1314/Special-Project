@@ -1,0 +1,6 @@
+# 統一換行，避免 gradlew 在 Linux/CI 執行失敗
+* text=auto
+gradlew text eol=lf
+*.sh    text eol=lf
+*.bat   text eol=crlf
+*.jar   binary
