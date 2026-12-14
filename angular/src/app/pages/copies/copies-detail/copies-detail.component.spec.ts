@@ -1,18 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ImportComponent } from './import.component';
+import { CopiesDetailComponent } from './copies-detail.component';
 
-describe('ImportComponent', () => {
-  let component: ImportComponent;
-  let fixture: ComponentFixture<ImportComponent>;
+describe('CopiesDetailComponent', () => {
+  let component: CopiesDetailComponent;
+  let fixture: ComponentFixture<CopiesDetailComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ImportComponent]
+      imports: [CopiesDetailComponent]
     })
     .compileComponents();
 
-    fixture = TestBed.createComponent(ImportComponent);
+    fixture = TestBed.createComponent(CopiesDetailComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

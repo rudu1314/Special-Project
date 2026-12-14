@@ -1,0 +1,124 @@
+<main class="create-page">
+  <header class="create-header">
+    <div>
+      <h1>台南青仁黑豆茶</h1>
+      <div class="copy-meta">
+        <span class="checked-badge"><span aria-hidden="true">▣</span> 已檢核</span>
+        <span>第 {{ version }} 版</span>
+        <span class="meta-dot" aria-hidden="true">・</span>
+        <span>匯入</span>
+      </div>
+    </div>
+    <button class="history-button" type="button" routerLink="/copies-history">
+      <span aria-hidden="true">◴</span> 版本紀錄
+    </button>
+  </header>
+
+  <div class="create-layout">
+    <section class="source-column">
+      <article class="content-card source-card">
+        <div class="source-heading">
+          <h2>原文</h2>
+          <div class="risk-summary" aria-label="檢核摘要">
+            <span class="risk-badge risk-high"><span>!</span> 高風險 2</span>
+            <span class="risk-badge risk-medium"><span>▲</span> 中風險 {{ isEditing ? 2 : 3 }}</span>
+            <span class="risk-badge risk-hint"><span>●</span> 提示 {{ isEditing ? 1 : 2 }}</span>
+          </div>
+        </div>
+
+        @if (isEditing) {
+          <div class="edit-form">
+            <label class="edit-field" for="edit-title">
+              <span>標題 *</span>
+              <input id="edit-title" type="text" maxlength="100" [value]="copyTitle" (input)="updateTitle($any($event.target).value)" />
+              <small>{{ copyTitle.length }} / 100</small>
+            </label>
+
+            <section class="edit-points" aria-labelledby="edit-points-heading">
+              <h3 id="edit-points-heading">賣點</h3>
+              @for (point of sellingPoints; track $index; let i = $index) {
+                <label class="edit-field point-field" [for]="'edit-point-' + i">
+                  <span>賣點 {{ i + 1 }} *</span>
+                  <input [id]="'edit-point-' + i" type="text" maxlength="100" [value]="point" (input)="updatePoint(i, $any($event.target).value)" />
+                  <small>{{ point.length }} / 100</small>
+                </label>
+              }
+            </section>
+
+            <label class="edit-field description-edit-field" for="edit-description">
+              <span>描述 *</span>
+              <textarea id="edit-description" rows="6" [value]="description" (input)="updateDescription($any($event.target).value)"></textarea>
+            </label>
+            <div class="edit-actions">
+              <button class="save-version-button" type="button" (click)="saveNewVersion()"><span aria-hidden="true">▣</span> 儲存新版本</button>
+              <button class="cancel-edit-button" type="button" (click)="cancelEdit()">取消</button>
+            </div>
+          </div>
+        } @else {
+          <div class="copy-preview" aria-label="文案檢核結果">
+            <p>{{ copyTitle }}</p>
+            @for (point of sellingPoints; track $index; let i = $index) {
+              <p><span [class.marked-medium]="i === 0" [class.marked-hint]="i === 1">{{ point }}</span></p>
+            }
+            <p>{{ description }}</p>
+          </div>
+          <p class="keyboard-hint"><span aria-hidden="true">☝</span> 標色字句可以點選或用 Tab 鍵移動，會顯示違反的法規與原因，並在檢核結果中定位說明。</p>
+          <button class="outline-button edit-button" type="button" (click)="beginEdit()"><span aria-hidden="true">✎</span> 編輯</button>
+        }
+
+        <section class="auxiliary-card product-image-card">
+          <div class="auxiliary-heading">
+            <h3>商品圖</h3>
+            <label class="outline-button upload-button" for="product-image">
+              <span aria-hidden="true">⇧</span> 上傳商品圖
+            </label>
+            <input id="product-image" class="file-input" type="file" accept="image/jpeg,image/png,image/webp" (change)="onImageSelected($event)" />
+          </div>
+          <p>可以附一張商品圖（JPEG、PNG、WebP，5 MB 以內），檢核時會一併檢查圖上的文字與畫面，例如醫療意象。</p>
+          @if (imageName) { <span class="selected-file">已選擇：{{ imageName }}</span> }
+        </section>
+
+        <section class="auxiliary-card prompt-card">
+          <h3>圖文 prompt</h3>
+          <p>主管核准後，可以用定稿的標題與賣點產生圖文 prompt。</p>
+        </section>
+      </article>
+    </section>
+
+    <aside class="review-column" aria-labelledby="review-title">
+      <section class="content-card review-card">
+        <h2 id="review-title">檢核結果與建議</h2>
+        @for (issue of issues; track issue.id) {
+          <article class="issue-card" [class.issue-high]="issue.level === 'high'" [class.issue-medium]="issue.level === 'medium'">
+            <div class="issue-heading">
+              <span class="risk-badge" [class.risk-high]="issue.level === 'high'" [class.risk-medium]="issue.level === 'medium'">
+                <span>{{ issue.level === 'high' ? '!' : '▲' }}</span> {{ issue.level === 'high' ? '高風險' : '中風險' }}
+              </span>
+              <strong>「{{ issue.phrase }}」</strong>
+              <span class="rule-label">規則</span>
+            </div>
+            <dl class="issue-details">
+              <dt>條文依據</dt><dd>{{ issue.rule }}</dd>
+              <dt>理由</dt><dd>{{ issue.reason }}</dd>
+            </dl>
+            <div class="suggestion">
+              <strong><span aria-hidden="true">●</span> 改寫建議</strong>
+              <p>{{ issue.suggestion }}</p>
+            </div>
+            <button class="outline-button modify-button" type="button" (click)="applySuggestion(issue.id)">
+              <span aria-hidden="true">✎</span> 修改這裡
+            </button>
+          </article>
+        }
+        @if (issues.length === 0) {
+          <p class="all-clear">檢核問題已處理完成。</p>
+        }
+      </section>
+    </aside>
+  </div>
+</main>
+
+
+
+
+

@@ -10,12 +10,36 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/products/products-list/products-list.component').then(m => m.ProductsListComponent)
   },
   {
-    path: 'create',
-    loadComponent: () => import('./pages/copies/create/create.component').then(m => m.CreateComponent)
+    path: 'products-editor',
+    loadComponent: () => import('./pages/products/products-editor/products-editor.component').then(m => m.ProductsEditorComponent)
+  },
+  {
+    path: 'copies',
+    loadComponent: () => import('./pages/copies/copies-detail/copies-detail.component').then(m => m.CopiesDetailComponent)
+  },
+  {
+    path: 'copies-create',
+    loadComponent: () => import('./pages/copies/copies-create/copies-create.component').then(m => m.CopiesCreateComponent)
+  },
+  {
+    path: 'copies-import',
+    loadComponent: () => import('./pages/copies/copies-import/copies-import.component').then(m => m.CopiesImportComponent)
+  },
+  {
+    path: 'copies-history',
+    loadComponent: () => import('./pages/copies/copies-history/copies-history.component').then(m => m.CopiesHistoryComponent)
   },
   {
     path: 'review',
-    loadComponent: () => import('./pages/review/review.component').then(m => m.ReviewComponent)
+    loadComponent: () => import('./pages/review/review-list/review-list.component').then(m => m.ReviewListComponent)
+  },
+  {
+    path: 'review-detail',
+    loadComponent: () => import('./pages/review/review-detail/review-detail.component').then(m => m.ReviewDetailComponent)
+  },
+  {
+    path: 'category',
+    loadComponent: () => import('./pages/admin/category/category.component').then(m => m.CategoryComponent)
   },
   {
     path: 'rules',

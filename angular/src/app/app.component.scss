@@ -5,10 +5,24 @@
 
 app-sidebar {
   width: 240px;
-  flex: 0 0 240px;
+  flex: 0 0 150px;
 }
 
 main {
   flex: 1;
+  min-width: 0;
+  overflow-x: hidden;
   padding: 24px;
+  background-color: #eef4ff;
+}
+
+@media (max-width: 800px) {
+  app-sidebar {
+    width: 150px;
+    flex-basis: 150px;
+  }
+
+  main {
+    padding: 16px;
+  }
 }
