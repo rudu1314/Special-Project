@@ -23,8 +23,9 @@ public class ComplianceRuleController {
 			@RequestParam(name="id", required=false) Long categoryId, 
 			@RequestParam(name="enabled", required=false) Boolean enabled){
 		
-		List<ComplianceRule> rules = complianceService.getRules(categoryId, enabled);
-		return AppResponse.success(rules);
+		return complianceService.getRulesByFilter(categoryId, enabled);
 	}
+	
+	
 	
 }
