@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import com.example.ABC.copywriting.Dto.GenerateCopyRequest;
 import com.example.ABC.copywriting.Dto.GeneratedCopyResponse;
+import com.example.ABC.copywriting.Prompt.CopyPromptBuilder;
 import com.example.ABC.copywriting.Repository.CopyRepository;
 import com.example.ABC.copywriting.Repository.CopyTemplateRepository;
 import com.example.ABC.copywriting.Repository.CopyVersionRepository;
@@ -25,24 +26,33 @@ public class CopyGenerationService {
     private final CopyTemplateRepository copyTemplateRepository;
     private final CopyRepository copyRepository;
     private final CopyVersionRepository copyVersionRepository;
+    private final CopyPromptBuilder copyPromptBuilder;
+    private final OpenRouterClient openRouterClient;
+    private final LlmCopyContentParser llmCopyContentParser;
     
     public CopyGenerationService(ProductRepository productRepository,
     		CopyTemplateRepository copyTemplateRepository,
     		CopyRepository copyRepository,
-    		CopyVersionRepository copyVersionRepository) {
+    		CopyVersionRepository copyVersionRepository,
+    		CopyPromptBuilder copyPromptBuilder,
+    		OpenRouterClient openRouterClient,
+    		LlmCopyContentParser llmCopyContentParser) {
     	this.productRepository=productRepository;
     	this.copyTemplateRepository=copyTemplateRepository;
     	this.copyRepository=copyRepository;
     	this.copyVersionRepository=copyVersionRepository;
+    	this.copyPromptBuilder=copyPromptBuilder;
+    	this.openRouterClient=openRouterClient;
+    	this.llmCopyContentParser=llmCopyContentParser;
     }
     
     @Transactional
     public GeneratedCopyResponse generate(GenerateCopyRequest request) {
-        // 1. 依請求中的商品 ID 查商品；不存在就停止流程。
-        var product = productRepository.findById(request.productId())
+        
+        Product product = productRepository.findById(request.productId())
                 .orElseThrow(() -> new IllegalArgumentException("找不到商品"));
 
-        // 2. 從商品取得類別 ID，再依類別、通路和啟用狀態找最新模板。
+    
         var categoryId = product.getCategory().getId();
         var template = copyTemplateRepository
                 .findFirstByCategory_IdAndChannelAndEnabledTrueOrderByVersionDesc(
@@ -51,11 +61,16 @@ public class CopyGenerationService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "找不到此商品類別與通路的啟用模板"));
 
-        // 3. 暫用商品資料組出示範結果；這裡尚未呼叫真正的 LLM。
-        String title = product.getName() + "｜商品介紹";
-        List<String> bullets = createDemoBullets(product.getSellingPoints());
-        String description = createDemoDescription(product);
-
+       
+        String prompt =copyPromptBuilder.build(product, template);
+        
+        OpenRouterClient.GenerationResult llmResult =
+        openRouterClient.generate(prompt);
+        
+        var generatedContent =
+        llmCopyContentParser.parse(llmResult.content());
+        
+        
         // 4. 建立文案主表。save 後可取得資料庫產生的 copyId。
         Copy copy = new Copy();
         copy.setProduct(product);
@@ -68,11 +83,11 @@ public class CopyGenerationService {
         CopyVersion version = new CopyVersion();
         version.setCopy(savedCopy);
         version.setVersionNo(1);
-        version.setTitle(title);
-        version.setBullets(bullets);
-        version.setDescription(description);
+        version.setTitle(generatedContent.title());
+        version.setBullets(generatedContent.bullets());
+        version.setDescription(generatedContent.description());
         version.setTemplate(template);
-        version.setLlmModel("mock");
+        version.setLlmModel(llmResult.model());
         CopyVersion savedVersion = copyVersionRepository.save(version);
 
         // 6. 回傳 API 結果，不直接回傳 JPA Entity。
