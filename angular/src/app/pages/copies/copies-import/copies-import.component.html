@@ -34,90 +34,93 @@
     </div>
 
     @if (activeTab === 'template') {
-      <div class="tab-panel" role="tabpanel">
-        <p class="panel-description">AI 會依模板與商品資料產生標題、賣點與描述，接著自動做法規檢核。</p>
-        <label class="template-field" for="template-select">
-          <span>模板 <b>*</b></span>
-          <select id="template-select" [value]="selectedTemplate" (change)="updateTemplate($any($event.target).value)">
-            <option value="ecommerce-v1">電商 模板 #1（v1）</option>
-            <option value="social-v1">社群 模板 #1（v1）</option>
-          </select>
-          <span class="select-arrow" aria-hidden="true"></span>
-        </label>
-        <p class="field-hint">只列出同品類、同通路且啟用中的模板</p>
+    <div class="tab-panel" role="tabpanel">
+      <p class="panel-description">AI 會依模板與商品資料產生標題、賣點與描述，接著自動做法規檢核。</p>
+      <label class="template-field" for="template-select">
+        <span>模板 <b>*</b></span>
+        <select id="template-select" [value]="selectedTemplate" (change)="updateTemplate($any($event.target).value)">
+          <option value="ecommerce-v1">電商 模板 #1（v1）</option>
+          <option value="social-v1">社群 模板 #1（v1）</option>
+        </select>
+        <span class="select-arrow" aria-hidden="true"></span>
+      </label>
+      <p class="field-hint">只列出同品類、同通路且啟用中的模板</p>
 
+      @if (isGenerating) {
+      <section class="generation-status" role="status" aria-live="polite">
+        <div class="progress-track" aria-hidden="true">
+          <span class="progress-fill" [style.width.%]="progress"></span>
+        </div>
+        <p><strong>AI 生成並檢核中...</strong> 已等待 {{ elapsedSeconds }} 秒（通常 15 秒內完成）</p>
+        <button class="cancel-button" type="button" (click)="cancelGeneration()">
+          <span aria-hidden="true">×</span> 取消
+        </button>
+      </section>
+      } @else {
+      <button class="generate-button" type="button" (click)="startGeneration()">
+        <span aria-hidden="true">✦</span> 生成
+      </button>
+      }
+    </div>
+    } @else {
+    <div class="tab-panel import-panel" role="tabpanel">
+      <p class="panel-description">已經寫好的文案貼進來，系統會直接檢核。</p>
+
+      <div class="import-form">
+        <label class="import-title-field" for="copy-title">
+          <span class="visually-hidden">標題 *</span>
+          <input id="copy-title" type="text" maxlength="100" placeholder="標題 *" [value]="copyTitle"
+            (input)="updateCopyTitle($any($event.target).value)" />
+        </label>
+        <span class="character-count">{{ copyTitle.length }} / 100</span>
+
+        <section class="selling-points" aria-labelledby="selling-points-heading">
+          <h2 id="selling-points-heading">賣點</h2>
+          @for (point of sellingPoints; track $index; let i = $index) {
+          <label class="selling-point-field" [for]="'selling-point-' + i">
+            <span class="visually-hidden">賣點 {{ i + 1 }} *</span>
+            <input [id]="'selling-point-' + i" type="text" maxlength="100" [placeholder]="'賣點 ' + (i + 1) + ' *'"
+              [value]="point" (input)="updateSellingPoint(i, $any($event.target).value)" />
+            <span class="character-count">{{ point.length }} / 100</span>
+          </label>
+          }
+        </section>
+
+        <label class="description-field" for="copy-description">
+          <span class="visually-hidden">描述 *</span>
+          <textarea id="copy-description" rows="6" placeholder="描述 *" [value]="description"
+            (input)="updateDescription($any($event.target).value)"></textarea>
+        </label>
+
+        <div class="upload-row">
+          <label class="upload-button" for="copy-text-file">
+            <span aria-hidden="true">▤</span> 上傳 .txt 帶入文案
+          </label>
+          <input id="copy-text-file" class="file-input" type="file" accept=".txt,text/plain"
+            (change)="importCopyFile($event)" />
+          <span class="upload-hint">依標題、賣點 1–3、描述標籤填入欄位</span>
+        </div>
+
+        @if (importMessage) {
+        <p class="field-hint" role="status">{{ importMessage }}</p>
+        }
         @if (isGenerating) {
-          <section class="generation-status" role="status" aria-live="polite">
-            <div class="progress-track" aria-hidden="true">
-              <span class="progress-fill" [style.width.%]="progress"></span>
-            </div>
-            <p><strong>AI 生成並檢核中...</strong> 已等待 {{ elapsedSeconds }} 秒（通常 15 秒內完成）</p>
-            <button class="cancel-button" type="button" (click)="cancelGeneration()">
-              <span aria-hidden="true">×</span> 取消
-            </button>
-          </section>
-        } @else {
-          <button class="generate-button" type="button" (click)="startGeneration()">
-            <span aria-hidden="true">✦</span> 生成
+        <section class="generation-status" role="status" aria-live="polite">
+          <div class="progress-track" aria-hidden="true">
+            <span class="progress-fill" [style.width.%]="progress"></span>
+          </div>
+          <p><strong>文案檢核中...</strong> 已等待 {{ elapsedSeconds }} 秒</p>
+          <button class="cancel-button" type="button" (click)="cancelGeneration()">
+            <span aria-hidden="true">×</span> 取消
           </button>
+        </section>
+        } @else {
+        <button class="generate-button import-submit" type="button" (click)="submitForReview()">
+          <span aria-hidden="true">▣</span> 匯入並檢核
+        </button>
         }
       </div>
-    } @else {
-      <div class="tab-panel import-panel" role="tabpanel">
-        <p class="panel-description">已經寫好的文案貼進來，系統會直接檢核。</p>
-
-        <div class="import-form">
-          <label class="import-title-field" for="copy-title">
-            <span class="visually-hidden">標題 *</span>
-            <input id="copy-title" type="text" maxlength="100" placeholder="標題 *" [value]="copyTitle"
-              (input)="updateCopyTitle($any($event.target).value)" />
-          </label>
-          <span class="character-count">{{ copyTitle.length }} / 100</span>
-
-          <section class="selling-points" aria-labelledby="selling-points-heading">
-            <h2 id="selling-points-heading">賣點</h2>
-            @for (point of sellingPoints; track $index; let i = $index) {
-              <label class="selling-point-field" [for]="'selling-point-' + i">
-                <span class="visually-hidden">賣點 {{ i + 1 }} *</span>
-                <input [id]="'selling-point-' + i" type="text" maxlength="100" [placeholder]="'賣點 ' + (i + 1) + ' *'"
-                  [value]="point" (input)="updateSellingPoint(i, $any($event.target).value)" />
-                <span class="character-count">{{ point.length }} / 100</span>
-              </label>
-            }
-          </section>
-
-          <label class="description-field" for="copy-description">
-            <span class="visually-hidden">描述 *</span>
-            <textarea id="copy-description" rows="6" placeholder="描述 *" [value]="description"
-              (input)="updateDescription($any($event.target).value)"></textarea>
-          </label>
-
-          <div class="upload-row">
-            <label class="upload-button" for="copy-text-file">
-              <span aria-hidden="true">▤</span> 上傳 .txt 帶入描述
-            </label>
-            <input id="copy-text-file" class="file-input" type="file" accept=".txt,text/plain"
-              (change)="importDescriptionFile($event)" />
-            <span class="upload-hint">會覆蓋描述欄目前的內容</span>
-          </div>
-
-          @if (isGenerating) {
-            <section class="generation-status" role="status" aria-live="polite">
-              <div class="progress-track" aria-hidden="true">
-                <span class="progress-fill" [style.width.%]="progress"></span>
-              </div>
-              <p><strong>文案檢核中...</strong> 已等待 {{ elapsedSeconds }} 秒</p>
-              <button class="cancel-button" type="button" (click)="cancelGeneration()">
-                <span aria-hidden="true">×</span> 取消
-              </button>
-            </section>
-          } @else {
-            <button class="generate-button import-submit" type="button" routerLink="/copies-create">
-              <span aria-hidden="true">▣</span> 匯入並檢核
-            </button>
-          }
-        </div>
-      </div>
+    </div>
     }
   </section>
 </main>
