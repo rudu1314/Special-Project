@@ -7,7 +7,7 @@
 <!-- 版面來源：llm/llm.component.html + llm.component.scss + llm.component.ts
      Spring static 無法編譯 SCSS/TS，故此入口頁內嵌同一份版面與邏輯，確保可直接開啟。 -->
 <style>
-:root{
+:host{
   --ink:#16213a; --muted:#64748f; --line:#e2e8f4; --card:#ffffff;
   --brand:#2456d6; --brand-dark:#173a94; --accent:#0e9f8a;
   --high:#c62828; --high-bg:#fdecec; --med:#e65100; --med-bg:#fff1e5;
@@ -198,6 +198,30 @@ mark.HINT{background:#ffefae;box-shadow:inset 0 -2px #c9a100}
   </section>
 </main>
 
+<dialog id="importDialog" class="import-dialog" aria-labelledby="importDialogTitle">
+  <div class="import-modal">
+    <div class="import-heading">
+      <h2 id="importDialogTitle">匯入文檔</h2>
+      <button class="dialog-close" type="button" aria-label="關閉" onclick="closeImportDialog()">×</button>
+    </div>
+    <div id="dropZone" class="drop-zone" ondragover="handleFileDragOver(event)"
+         ondragleave="handleFileDragLeave(event)" ondrop="handleFileDrop(event)">
+      <div class="drop-icon" aria-hidden="true">📄</div>
+      <strong>將文件拖曳到這裡</strong>
+      <div>或 <button class="file-picker-button" type="button" onclick="chooseLocalFile()">選擇本機檔案</button></div>
+      <small>支援 .txt、.csv、.docx、.pdf；檔案上限 15 MB，PDF 最多 10 頁</small>
+    </div>
+    <input id="importFileInput" type="file" accept=".txt,.csv,.docx,.pdf" hidden onchange="selectImportFile(event)">
+    <div id="importFileName" class="import-file-name">尚未選擇檔案</div>
+    <div class="import-quota-note">每次匯入都會把文件文字送至 AI 整理欄位，會消耗 API 額度；掃描型 PDF 會再逐頁使用 AI Vision OCR，額外消耗額度。</div>
+    <div id="importStatus" class="import-status" role="status"></div>
+    <div class="import-actions">
+      <button class="secondary" id="cancelImportBtn" type="button" onclick="closeImportDialog()">取消</button>
+      <button id="submitImportBtn" type="button" onclick="submitImportFile()" disabled>辨識並填入</button>
+    </div>
+  </div>
+</dialog>
+
 <script>
 function fillClean() {
   document.getElementById('title').value = '天然酵素飲';
@@ -315,12 +339,46 @@ function highlight(text, findings) {
 const FIELD_LABEL = { TITLE: '標題', BULLET: '賣點', DESCRIPTION: '描述' };
 const RISK_LABEL = { HIGH: '高風險', MEDIUM: '中風險', HINT: '提示' };
 
+let activeCheckController = null;
+let checkRequestId = 0;
+let selectedImportFile = null;
+let isImporting = false;
+
+function readCopyInput() {
+  return {
+    title: document.getElementById('title').value,
+    bullets: document.getElementById('bullets').value.split('\n').map(s => s.trim()).filter(Boolean),
+    description: document.getElementById('description').value
+  };
+}
+
+function markCopyChanged() {
+  const status = document.getElementById('autoCheckStatus');
+  if (activeCheckController) {
+    activeCheckController.abort();
+    checkRequestId++;
+    activeCheckController = null;
+    document.getElementById('checkBtn').disabled = false;
+    document.getElementById('checkBtn').textContent = '開始檢核';
+  }
+  document.getElementById('result').innerHTML = '';
+  status.textContent = '文案已修改，請按「開始檢核」重新檢核。';
+}
+
 async function check() {
   const btn = document.getElementById('checkBtn');
   const result = document.getElementById('result');
-  const title = document.getElementById('title').value;
-  const bullets = document.getElementById('bullets').value.split('\n').map(s => s.trim()).filter(Boolean);
-  const description = document.getElementById('description').value;
+  const status = document.getElementById('autoCheckStatus');
+  const input = readCopyInput();
+  if (!input.title.trim() && input.bullets.length === 0 && !input.description.trim()) {
+    status.textContent = '請至少輸入標題、賣點或描述其中一項。';
+    result.innerHTML = '';
+    return;
+  }
+  const requestId = ++checkRequestId;
+  if (activeCheckController) activeCheckController.abort();
+  const controller = new AbortController();
+  activeCheckController = controller;
 
   btn.disabled = true;
   btn.classList.add('loading');
@@ -332,15 +390,17 @@ async function check() {
     const res = await fetch('/api/v1/compliance/check', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, bullets, description })
+      body: JSON.stringify(input),
+      signal: controller.signal
     });
     const data = await res.json().catch(() => ({}));
+    if (requestId !== checkRequestId) return;
     if (!res.ok) {
       result.innerHTML = '<div class="banner error fade-in"><span class="banner-icon">!</span><span>檢核失敗（HTTP '
         + res.status + '）：' + escapeHtml(data.message || '未知錯誤') + '</span></div>';
       return;
     }
-    render(data, { title, bullets, description });
+    render(data, input);
   } catch (e) {
     result.innerHTML = '<div class="banner error fade-in"><span class="banner-icon">!</span>'
       + '<span>連不上後端，請確認應用程式有啟動。</span></div>';
