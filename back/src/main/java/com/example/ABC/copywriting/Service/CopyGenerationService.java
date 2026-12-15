@@ -1,7 +1,6 @@
 package com.example.ABC.copywriting.Service;
 
-import java.util.ArrayList;
-import java.util.List;
+
 
 import org.springframework.stereotype.Service;
 
@@ -99,21 +98,6 @@ public class CopyGenerationService {
                 savedVersion.getDescription());
     }
 
-    private List<String> createDemoBullets(List<String> sellingPoints) {
-        List<String> bullets = new ArrayList<>();
-        if (sellingPoints != null) {
-            bullets.addAll(sellingPoints.stream().limit(3).toList());
-        }
-        while (bullets.size() < 3) {
-            bullets.add("請補充商品賣點");
-        }
-        return bullets;
-    }
 
-    private String createDemoDescription(Product product) {
-        return "商品：" + product.getName()
-                + "；規格：" + (product.getSpec() == null ? "未提供" : product.getSpec())
-                + "；成分：" + (product.getIngredients() == null ? "未提供" : product.getIngredients())
-                + "；產地：" + (product.getOrigin() == null ? "未提供" : product.getOrigin());
-    }
+    
 }
