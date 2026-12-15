@@ -129,3 +129,32 @@ mark.HINT{background:#ffefae;box-shadow:inset 0 -2px #c9a100}
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
 }
+
+.actions .rewrite{border:0;color:#fff;background:linear-gradient(135deg,#0e9f8a,#00695c);
+  box-shadow:0 12px 26px rgba(0,105,92,.28)}
+.actions .rewrite:hover:not(:disabled){box-shadow:0 16px 32px rgba(0,105,92,.36)}
+.import-dialog{width:min(640px,calc(100% - 32px));max-width:640px;padding:0;border:0;border-radius:18px;
+  box-shadow:0 24px 70px rgba(22,33,58,.35);color:var(--ink);
+  font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+.import-dialog::backdrop{background:rgba(10,18,36,.55);backdrop-filter:blur(3px)}
+.import-modal{padding:24px}
+.import-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.import-heading h2{margin:0;font-size:20px}
+.dialog-close{margin:0;padding:4px 10px;border:0;border-radius:8px;background:transparent;color:var(--muted);
+  font-size:24px;cursor:pointer}
+.dialog-close:hover:not(:disabled){background:#eef3fb}
+.drop-zone{display:grid;place-items:center;gap:10px;min-height:190px;padding:20px;
+  border:2px dashed #b9c9e8;border-radius:16px;background:#f7faff;text-align:center;transition:border-color .15s,background .15s}
+.drop-zone.dragging{border-color:var(--brand);background:#eaf2ff}
+.drop-icon{font-size:38px;line-height:1}
+.file-picker-button{margin:0;padding:0;border:0;background:transparent;color:var(--brand);
+  font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
+.drop-zone small{color:var(--muted)}
+.import-file-name{min-height:22px;margin:12px 0 4px;font-size:14px;font-weight:700}
+.import-quota-note{padding:10px 13px;border-radius:11px;background:#fff7e0;color:#684b00;font-size:13px;line-height:1.65}
+.import-status{min-height:20px;margin-top:8px;color:var(--muted);font-size:13px}
+.import-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+.import-actions button{padding:11px 22px;border-radius:12px;font:inherit;font-weight:800;cursor:pointer}
+.import-actions .primary{border:0;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand-dark))}
+.import-actions .secondary{border:1.5px solid var(--line);background:#fff;color:var(--ink)}
+.import-actions button:disabled{opacity:.55;cursor:wait}

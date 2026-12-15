@@ -42,7 +42,15 @@ export class LlmComponent {
   checking = false;
   result: CheckResult | null = null;
   error = '';
-  importNote = '';
+  status = '請輸入或修改文案後，按「開始檢核」執行檢核。';
+  rewriting = false;
+  importing = false;
+  dragging = false;
+  selectedImportFile: File | null = null;
+  importFileName = '尚未選擇檔案';
+  importStatus = '';
+  private activeCheckController: AbortController | null = null;
+  private checkRequestId = 0;
   submitted = { title: '', bullets: [] as string[], description: '' };
 
   readonly fieldLabel: Record<Field, string> = {
@@ -79,93 +87,216 @@ export class LlmComponent {
   }
 
 
-  /** 匯入 .txt：支援「標題：/賣點：/描述：」標籤格式，賣點一行一點；
-   *  沒有標籤時第一行當標題、- 或 • 開頭當賣點、其餘當描述。 */
-  async importTxt(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    try {
-      const parsed = this.parseCopyText(await file.text());
-      if (!parsed.title && !parsed.bullets.length && !parsed.description) {
-        this.importNote = '匯入失敗：檔案是空的，或讀不到文字內容。';
-        return;
-      }
-      this.title = parsed.title;
-      this.bulletsText = parsed.bullets.join('\n');
-      this.description = parsed.description;
-      this.importNote = `已匯入「${file.name}」：標題${parsed.title ? ' ✓' : '（無）'}、`
-        + `賣點 ${parsed.bullets.length} 點、描述 ${parsed.description.length} 字。確認內容後按「開始檢核」。`;
-    } catch {
-      this.importNote = '匯入失敗：讀取檔案時發生錯誤，請確認是 .txt 文字檔。';
-    }
-  }
-
-  private parseCopyText(text: string): { title: string; bullets: string[]; description: string } {
-    const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
-    const out = { title: '', bullets: [] as string[], description: '' };
-    const descLines: string[] = [];
-    const labelRe = /^\s*(標題|賣點|描述)\s*[:：]\s*(.*)$/;
-    const hasLabels = lines.some(l => labelRe.test(l));
-    let section: string | null = null;
-    for (const raw of lines) {
-      const line = raw.trim();
-      const m = line.match(labelRe);
-      if (m) {
-        section = m[1];
-        if (m[2]) {
-          if (section === '標題') out.title = m[2];
-          else if (section === '賣點') out.bullets.push(m[2].replace(/^[-•·]\s*/, ''));
-          else descLines.push(m[2]);
-        }
-        continue;
-      }
-      if (!line) continue;
-      if (hasLabels) {
-        if (section === '賣點') out.bullets.push(line.replace(/^[-•·]\s*/, ''));
-        else if (section === '描述') descLines.push(line);
-        else if (!out.title) out.title = line;
-      } else if (!out.title) {
-        out.title = line;
-      } else if (/^[-•·]\s*/.test(line)) {
-        out.bullets.push(line.replace(/^[-•·]\s*/, ''));
-      } else {
-        descLines.push(line);
-      }
-    }
-    out.description = descLines.join('\n');
-    return out;
-  }
-
   fillClean(): void {
     this.title = '天然酵素飲';
     this.bulletsText = '清爽酸甜，餐後一杯剛剛好\n嚴選在地水果，低溫發酵';
     this.description = '以新鮮水果低溫發酵製成，口感清爽，適合日常飲用。';
+    this.markCopyChanged();
+  }
+
+  private readCopyInput(): { title: string; bullets: string[]; description: string } {
+    return {
+      title: this.title,
+      bullets: this.bulletsText.split('\n').map(x => x.trim()).filter(Boolean),
+      description: this.description,
+    };
+  }
+
+  /** 文案一改就清掉舊結果，避免看到過期的檢核。 */
+  markCopyChanged(): void {
+    if (this.activeCheckController) {
+      this.activeCheckController.abort();
+      this.checkRequestId++;
+      this.activeCheckController = null;
+      this.checking = false;
+    }
+    this.result = null;
+    this.error = '';
+    this.status = '文案已修改，請按「開始檢核」重新檢核。';
   }
 
   async check(): Promise<void> {
-    const bullets = this.bulletsText.split('\n').map(s => s.trim()).filter(Boolean);
-    this.submitted = { title: this.title, bullets, description: this.description };
+    const input = this.readCopyInput();
+    if (!input.title.trim() && input.bullets.length === 0 && !input.description.trim()) {
+      this.status = '請至少輸入標題、賣點或描述其中一項。';
+      this.result = null;
+      return;
+    }
+    const requestId = ++this.checkRequestId;
+    this.activeCheckController?.abort();
+    const controller = new AbortController();
+    this.activeCheckController = controller;
+    this.submitted = input;
     this.checking = true;
     this.error = '';
     this.result = null;
+    this.status = '正在呼叫後端執行檢核…';
     try {
       const res = await fetch('/api/v1/compliance/check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.submitted),
+        body: JSON.stringify(input),
+        signal: controller.signal,
       });
       const data = await res.json().catch(() => ({}));
+      if (requestId !== this.checkRequestId) return;
       if (!res.ok) {
         this.error = `檢核失敗（HTTP ${res.status}）：${data.message || '未知錯誤'}`;
         return;
       }
       this.result = data as CheckResult;
-    } catch {
-      this.error = '連不上後端，請確認應用程式有啟動。';
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError' && requestId === this.checkRequestId) {
+        this.error = '連不上後端，請確認應用程式有啟動。';
+      }
     } finally {
+      if (requestId === this.checkRequestId) {
+        this.checking = false;
+        this.status = '檢核完成；修改文案後請再次按「開始檢核」。';
+        this.activeCheckController = null;
+      }
+    }
+  }
+
+  /** AI 修改：整篇改寫後自動重檢（POST /api/v1/compliance/rewrite-all）。 */
+  async rewriteAll(): Promise<void> {
+    const input = this.readCopyInput();
+    if (!input.title.trim() && input.bullets.length === 0 && !input.description.trim()) {
+      this.status = '請至少輸入標題、賣點或描述其中一項。';
+      return;
+    }
+    if (this.activeCheckController) {
+      this.activeCheckController.abort();
+      this.activeCheckController = null;
+      this.checkRequestId++;
       this.checking = false;
+    }
+    const snapshot = JSON.stringify(input);
+    this.rewriting = true;
+    this.status = 'AI 正在改寫文案並檢核風險，請稍候…';
+    try {
+      const res = await fetch('/api/v1/compliance/rewrite-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || `AI 修改失敗（HTTP ${res.status}）`);
+      if (!data.check?.summary) throw new Error('後端沒有回傳重檢結果。');
+      if (JSON.stringify(this.readCopyInput()) !== snapshot) {
+        throw new Error('文案在 AI 修改期間已變更，為避免覆蓋你的輸入，未套用結果。');
+      }
+      this.title = data.title || '';
+      this.bulletsText = (data.bullets || []).join('\n');
+      this.description = data.description || '';
+      this.submitted = this.readCopyInput();
+      this.error = '';
+      this.result = data.check as CheckResult;
+      const summary = data.check.summary;
+      const attempts = data.rewriteAttempts || 1;
+      this.status = summary.high === 0
+        ? `AI 修改已套用並完成重檢：高風險 0 筆、中風險 ${summary.medium} 筆、提示 ${summary.hint} 筆（改寫 ${attempts} 輪）。`
+        : `已套用目前風險較低的版本並完成重檢，但仍有高風險 ${summary.high} 筆；請再逐筆修改。`;
+    } catch (e) {
+      this.status = `AI 修改未套用：${(e as Error).message}`;
+    } finally {
+      this.rewriting = false;
+    }
+  }
+
+  // ---- 匯入文檔（txt/csv/docx/pdf，POST /api/v1/compliance/import） ----
+  openImportDialog(dialog: HTMLDialogElement): void {
+    if (this.importing) return;
+    this.selectedImportFile = null;
+    this.importFileName = '尚未選擇檔案';
+    this.importStatus = '';
+    dialog.showModal();
+  }
+
+  closeImportDialog(dialog: HTMLDialogElement): void {
+    if (!this.importing) dialog.close();
+  }
+
+  onDialogBackdrop(event: MouseEvent, dialog: HTMLDialogElement): void {
+    if (event.target === dialog) this.closeImportDialog(dialog);
+  }
+
+  onDialogCancel(event: Event): void {
+    if (this.importing) event.preventDefault();
+  }
+
+  selectImportFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.setImportFile(input.files?.[0] ?? null);
+    input.value = '';
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (!this.importing) this.dragging = true;
+  }
+
+  onDragLeave(event: DragEvent): void {
+    if (event.relatedTarget && (event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) return;
+    this.dragging = false;
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging = false;
+    if (this.importing) return;
+    const files = event.dataTransfer?.files;
+    if (!files || files.length !== 1) {
+      this.importStatus = '一次請匯入一個檔案。';
+      return;
+    }
+    this.setImportFile(files[0]);
+  }
+
+  private setImportFile(file: File | null): void {
+    this.selectedImportFile = null;
+    this.importStatus = '';
+    if (!file) {
+      this.importFileName = '尚未選擇檔案';
+      return;
+    }
+    if (!/\.(txt|csv|docx|pdf)$/i.test(file.name)) {
+      this.importFileName = '不支援的檔案格式';
+      this.importStatus = '請選擇 .txt、.csv、.docx 或 .pdf 檔案。';
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      this.importFileName = file.name;
+      this.importStatus = '檔案超過 15 MB，請先縮小或拆分檔案。';
+      return;
+    }
+    this.selectedImportFile = file;
+    this.importFileName = `${file.name}（${(file.size / 1024 / 1024).toFixed(2)} MB）`;
+  }
+
+  async submitImportFile(dialog: HTMLDialogElement): Promise<void> {
+    if (!this.selectedImportFile || this.importing) return;
+    const formData = new FormData();
+    formData.append('file', this.selectedImportFile);
+    this.importing = true;
+    this.importStatus = '正在讀取文件並整理欄位，請稍候…';
+    try {
+      const response = await fetch('/api/v1/compliance/import', { method: 'POST', body: formData });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || `文件匯入失敗（HTTP ${response.status}）`);
+      this.title = data.title || '';
+      this.bulletsText = (data.bullets || []).join('\n');
+      this.description = data.description || '';
+      this.markCopyChanged();
+      let message = `已從「${data.fileName || this.selectedImportFile.name}」填入標題、賣點與描述`;
+      if (data.visionOcrUsed) message += `；AI Vision 已辨識 PDF ${data.visionOcrPages} 頁`;
+      this.status = `${message}。請按「開始檢核」檢查風險。`;
+      this.selectedImportFile = null;
+      dialog.close();
+    } catch (e) {
+      this.importStatus = `匯入失敗：${(e as Error).message}`;
+    } finally {
+      this.importing = false;
     }
   }
 

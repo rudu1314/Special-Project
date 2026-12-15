@@ -24,21 +24,21 @@
       <div class="card-head"><h2>輸入文案</h2><span class="head-note">標題 · 賣點 · 描述</span></div>
 
       <label for="title">標題 <span class="count">{{ title.length }} 字</span></label>
-      <input id="title" [(ngModel)]="title" name="title" placeholder="例如：天然酵素飲" autocomplete="off">
+      <input id="title" [(ngModel)]="title" name="title" (ngModelChange)="markCopyChanged()" placeholder="例如：天然酵素飲" autocomplete="off">
 
       <label for="bullets">賣點 <small>一行一點</small> <span class="count">{{ bulletsText.length }} 字</span></label>
-      <textarea id="bullets" rows="4" [(ngModel)]="bulletsText" name="bullets" placeholder="清爽酸甜，餐後一杯剛剛好"></textarea>
+      <textarea id="bullets" rows="4" [(ngModel)]="bulletsText" name="bullets" (ngModelChange)="markCopyChanged()" placeholder="清爽酸甜，餐後一杯剛剛好"></textarea>
 
       <label for="description">描述 <span class="count">{{ description.length }} 字</span></label>
-      <textarea id="description" rows="5" [(ngModel)]="description" name="description" placeholder="描述商品特色、成分與食用情境"></textarea>
+      <textarea id="description" rows="5" [(ngModel)]="description" name="description" (ngModelChange)="markCopyChanged()" placeholder="描述商品特色、成分與食用情境"></textarea>
 
       <div class="actions">
         <button class="primary" type="submit" [disabled]="checking" [class.loading]="checking"><span class="spinner"></span><span>{{ checking ? '檢核中…' : '開始檢核' }}</span></button>
         <button class="secondary" type="button" (click)="fillClean()">填入合規範例</button>
-        <button class="ghost" type="button" (click)="fileInput.click()">匯入文檔 (.txt)</button>
-        <input #fileInput type="file" accept=".txt,text/plain" hidden (change)="importTxt($event)">
+        <button class="rewrite" type="button" [disabled]="rewriting || checking" (click)="rewriteAll()">{{ rewriting ? 'AI 修改中…' : 'AI 修改' }}</button>
+        <button class="ghost" type="button" (click)="openImportDialog(importDialog)">匯入文檔</button>
       </div>
-      <p class="hint-line">{{ importNote || '匯入格式：txt 內用「標題：」「賣點：」「描述：」分段，賣點一行一點。按 Ctrl + Enter 也能開始檢核。' }}</p>
+      <p class="hint-line" role="status">{{ status }}</p>
     </form>
 
     <section class="card result-card" aria-live="polite">
@@ -81,4 +81,31 @@
       </div>
     </section>
   </section>
+
+  <dialog #importDialog class="import-dialog" aria-labelledby="importDialogTitle"
+          (click)="onDialogBackdrop($event, importDialog)" (cancel)="onDialogCancel($event)">
+    <div class="import-modal">
+      <div class="import-heading">
+        <h2 id="importDialogTitle">匯入文檔</h2>
+        <button class="dialog-close" type="button" aria-label="關閉" [disabled]="importing"
+                (click)="closeImportDialog(importDialog)">×</button>
+      </div>
+      <div class="drop-zone" [class.dragging]="dragging"
+           (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+        <div class="drop-icon" aria-hidden="true">📄</div>
+        <strong>將文件拖曳到這裡</strong>
+        <div>或 <button class="file-picker-button" type="button" (click)="fileInput.click()">選擇本機檔案</button></div>
+        <small>支援 .txt、.csv、.docx、.pdf；檔案上限 15 MB，PDF 最多 10 頁</small>
+      </div>
+      <input #fileInput type="file" accept=".txt,.csv,.docx,.pdf" hidden (change)="selectImportFile($event)">
+      <div class="import-file-name">{{ importFileName }}</div>
+      <div class="import-quota-note">每次匯入都會把文件文字送至 AI 整理欄位，會消耗 API 額度；掃描型 PDF 會再逐頁使用 AI Vision OCR，額外消耗額度。</div>
+      <div class="import-status" role="status">{{ importStatus }}</div>
+      <div class="import-actions">
+        <button class="secondary" type="button" [disabled]="importing" (click)="closeImportDialog(importDialog)">取消</button>
+        <button class="primary" type="button" [disabled]="!selectedImportFile || importing"
+                (click)="submitImportFile(importDialog)">{{ importing ? '辨識中…' : '辨識並填入' }}</button>
+      </div>
+    </div>
+  </dialog>
 </main>
