@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.ABC.entity.ComplianceRule;
+import com.example.ABC.dto.ComplianceRuleResponse;
 import com.example.ABC.service.ComplianceRuleService;
 import com.example.ABC.vo.AppResponse;
 
@@ -19,7 +19,7 @@ public class ComplianceRuleController {
 	
 	// 規則查詢與維護
 	@GetMapping("/rules")
-	public AppResponse<List<ComplianceRule>> getRules(
+	public AppResponse<List<ComplianceRuleResponse>> getRules(
 			@RequestParam(name="id", required=false) Long categoryId, 
 			@RequestParam(name="enabled", required=false) Boolean enabled){
 		

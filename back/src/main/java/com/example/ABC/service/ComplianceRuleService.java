@@ -1,6 +1,7 @@
 package com.example.ABC.service;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -17,22 +18,31 @@ public class ComplianceRuleService {
 	
 	// 轉換 Response DTO 的方法
 	
-//	private ComplianceRuleResponse convertToDto(ComplianceRule rule) {
-//		ComplianceRuleResponse rsp = 
-//				new ComplianceRuleResponse(
-//						);
-//		
-//		
-//		return rsp;
-//	}
+	private ComplianceRuleResponse ToResponse(ComplianceRule rule) {
+	    return new ComplianceRuleResponse(
+	            rule.getId(),
+	            rule.getRuleCode(),
+	            rule.getCategory().getId(),
+	            rule.getMatchType(),
+	            rule.getPattern(),
+	            rule.getRiskLevel(),
+	            rule.getLegalBasis(),
+	            rule.getReason(),
+	            rule.getSuggestion(),
+	            rule.getEnabled()
+	        );
+	}
 	
 	/** 根據 categoryId 以及 enabled 的查詢功能<br> 
 	 * 參數為 null 時代表不對該參數篩選，皆為空值等於 findAll*/
 	@Transactional(readOnly = true)
-	public AppResponse<List<ComplianceRule>> getRulesByFilter(Long categoryId, Boolean enabled){
+	public AppResponse<List<ComplianceRuleResponse>> getRulesByFilter(Long categoryId, Boolean enabled){
 		List<ComplianceRule> rules = complianceRuleRepository.findByFilter(categoryId, enabled);
 		
-		return AppResponse.success(rules);
+		return AppResponse.success(rules.stream().map(rule -> {
+			ComplianceRuleResponse rsp = ToResponse(rule);
+			return rsp;
+		}).collect(Collectors.toList()));
 	}
 	
 	// TODO: 新增 rule 的功能
