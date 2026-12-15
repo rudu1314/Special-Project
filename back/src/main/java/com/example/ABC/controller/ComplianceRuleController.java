@@ -26,6 +26,10 @@ public class ComplianceRuleController {
 		return complianceService.getRulesByFilter(categoryId, enabled);
 	}
 	
+	// TODO: 規則新增
+	// TODO: 規則編輯
+	// TODO: 規則停用/啟用
+	
 	
 	
 }
