@@ -1,24 +1,23 @@
 package com.example.ABC.copycompliance.compliance;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.springframework.core.io.ClassPathResource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
  * FR-04 關鍵字／正則規則比對層。
  *
- * 規則來源：準則條文（2024-05-08）與準則 Q&A（108.08.09），
- * 整理於 classpath:compliance/food-compliance-rules.csv。
+ * 規則來源：MySQL 資料表 compliance_rules（129 條，由
+ * back/db/fr04-compliance-rules-mysql.sql 匯入，內容來自
+ * 準則條文 2024-05-08 與準則 Q&A 108.08.09）。
+ * 每次檢核即時查詢資料庫，所以在資料庫改規則、停用規則，
+ * 下一次檢核就生效，不用重新啟動後端。
  * ALLOW 規則只用來抑制被白名單詞句完整涵蓋的風險命中，不產生 finding。
  */
 @Service
@@ -36,37 +35,55 @@ public class ComplianceRuleChecker {
         }
     }
 
-    private final List<Rule> rules;
+    private final Supplier<List<Rule>> ruleSource;
 
-    public ComplianceRuleChecker() {
-        this(loadRules());
+    @Autowired
+    public ComplianceRuleChecker(ComplianceRuleRepository repository) {
+        this.ruleSource = () -> repository.findByEnabledTrueOrderByIdAsc().stream()
+                .map(e -> new Rule(e.getRuleCode(), e.getMatchType(), e.getPattern(),
+                        e.getRiskLevel(), e.getLegalBasis(), e.getReason(),
+                        e.getSuggestion() == null ? "" : e.getSuggestion()))
+                .toList();
     }
 
+    /** 單元測試用：直接給規則清單，不連資料庫。 */
     ComplianceRuleChecker(List<Rule> rules) {
-        this.rules = List.copyOf(rules);
+        List<Rule> copy = List.copyOf(rules);
+        this.ruleSource = () -> copy;
+    }
+
+    private List<Rule> loadRules() {
+        List<Rule> rules = ruleSource.get();
+        if (rules.isEmpty()) {
+            // 規則沒匯入就不能檢核，寧可明確報錯，也不要全部放行假裝沒問題。
+            throw new IllegalStateException(
+                    "compliance_rules 沒有啟用中的規則，請先執行 back/db/fr04-compliance-rules-mysql.sql 匯入 129 條規則");
+        }
+        return rules;
     }
 
     public List<String> semanticRules() {
-        return rules.stream()
+        return loadRules().stream()
                 .filter(r -> "SEMANTIC".equals(r.matchType()))
                 .map(r -> r.pattern() + "（" + r.legalBasis() + "，列 " + r.riskLevel() + "）")
                 .toList();
     }
 
     public List<ComplianceFinding> check(CopyText copy) {
+        List<Rule> rules = loadRules();
         List<ComplianceFinding> findings = new ArrayList<>();
         List<Span> allowSpans = new ArrayList<>();
-        checkField(ComplianceField.TITLE, null, copy.title(), findings, allowSpans);
+        checkField(rules, ComplianceField.TITLE, null, copy.title(), findings, allowSpans);
         List<String> bullets = copy.bullets() == null ? List.of() : copy.bullets();
         for (int i = 0; i < bullets.size(); i++) {
-            checkField(ComplianceField.BULLET, i, bullets.get(i), findings, allowSpans);
+            checkField(rules, ComplianceField.BULLET, i, bullets.get(i), findings, allowSpans);
         }
-        checkField(ComplianceField.DESCRIPTION, null, copy.description(), findings, allowSpans);
+        checkField(rules, ComplianceField.DESCRIPTION, null, copy.description(), findings, allowSpans);
         findings.removeIf(f -> allowSpans.stream().anyMatch(s -> s.covers(f)));
         return deduplicate(findings);
     }
 
-    private void checkField(ComplianceField field, Integer bulletIndex, String text,
+    private void checkField(List<Rule> rules, ComplianceField field, Integer bulletIndex, String text,
                             List<ComplianceFinding> findings, List<Span> allowSpans) {
         if (text == null || text.isBlank()) return;
         for (Rule rule : rules) {
@@ -113,51 +130,5 @@ public class ComplianceRuleChecker {
                 .thenComparingInt(f -> f.bulletIndex() == null ? -1 : f.bulletIndex())
                 .thenComparingInt(ComplianceFinding::start));
         return kept;
-    }
-
-    private static List<Rule> loadRules() {
-        ClassPathResource resource = new ClassPathResource("compliance/food-compliance-rules.csv");
-        try (InputStream in = resource.getInputStream();
-             BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-            List<Rule> loaded = new ArrayList<>();
-            String line;
-            boolean header = true;
-            while ((line = reader.readLine()) != null) {
-                if (header) { header = false; continue; }
-                if (line.isBlank()) continue;
-                List<String> c = parseCsvLine(line);
-                if (c.size() < 9 || !"true".equalsIgnoreCase(c.get(8))) continue;
-                loaded.add(new Rule(c.get(0), c.get(2), c.get(3), c.get(4), c.get(5), c.get(6), c.get(7)));
-            }
-            return loaded;
-        } catch (IOException ex) {
-            throw new IllegalStateException("無法載入法規規則 compliance/food-compliance-rules.csv", ex);
-        }
-    }
-
-    private static List<String> parseCsvLine(String line) {
-        List<String> cells = new ArrayList<>();
-        StringBuilder cell = new StringBuilder();
-        boolean quoted = false;
-        for (int i = 0; i < line.length(); i++) {
-            char ch = line.charAt(i);
-            if (quoted) {
-                if (ch == '"' && i + 1 < line.length() && line.charAt(i + 1) == '"') {
-                    cell.append('"'); i++;
-                } else if (ch == '"') {
-                    quoted = false;
-                } else {
-                    cell.append(ch);
-                }
-            } else if (ch == '"') {
-                quoted = true;
-            } else if (ch == ',') {
-                cells.add(cell.toString()); cell.setLength(0);
-            } else {
-                cell.append(ch);
-            }
-        }
-        cells.add(cell.toString());
-        return cells;
     }
 }

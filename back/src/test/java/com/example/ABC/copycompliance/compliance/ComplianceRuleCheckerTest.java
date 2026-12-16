@@ -1,6 +1,7 @@
 package com.example.ABC.copycompliance.compliance;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -10,7 +11,26 @@ import org.junit.jupiter.api.Test;
 
 class ComplianceRuleCheckerTest {
 
-    private final ComplianceRuleChecker checker = new ComplianceRuleChecker();
+    // 規則正式來源是 MySQL compliance_rules；單元測試直接給等值的小型規則清單，不連資料庫。
+    private final ComplianceRuleChecker checker = new ComplianceRuleChecker(List.of(
+            new ComplianceRuleChecker.Rule("FD-MED-001", "KEYWORD", "降血壓", "HIGH",
+                    "準則第5條第1款", "涉及預防、改善、減輕或治療疾病或症狀，屬醫療效能宣稱",
+                    "刪除療效宣稱，改為描述風味、成分或食用情境"),
+            new ComplianceRuleChecker.Rule("FD-MED-002", "KEYWORD", "有助降血壓", "HIGH",
+                    "準則第5條第1款", "涉及預防、改善、減輕或治療疾病或症狀，屬醫療效能宣稱",
+                    "刪除療效宣稱，改為描述風味、成分或食用情境"),
+            new ComplianceRuleChecker.Rule("FD-MED-047", "KEYWORD", "溫腎", "HIGH",
+                    "準則第5條第3款", "涉及中藥材效能，屬醫療效能宣稱",
+                    "刪除中藥材效能宣稱，改為描述成分、風味或食用情境"),
+            new ComplianceRuleChecker.Rule("FD-EXG-027", "REGEX",
+                    "(部授食字|衛署食字|署授衛食字|FDA.字)第[0-9○◯◎]+號", "MEDIUM",
+                    "準則第4條第4款",
+                    "引用機關公文書字號或類似意義詞句；依法令規定應標示之核准字號不在此限，請人工確認",
+                    "若非依法應標示之核准字號，請刪除"),
+            new ComplianceRuleChecker.Rule("FD-ALLOW-002", "KEYWORD", "幫助消化", "ALLOW",
+                    "準則第4條附件一", "通常可使用之詞句，不認定為涉及不實、誇張或易生誤解", ""),
+            new ComplianceRuleChecker.Rule("FD-ALLOW-005", "KEYWORD", "使排便順暢", "ALLOW",
+                    "準則第4條附件一", "通常可使用之詞句，不認定為涉及不實、誇張或易生誤解", "")));
 
     @Test
     @DisplayName("Q&A 醫療效能例句降血壓判 HIGH 且位置正確")
@@ -46,5 +66,13 @@ class ComplianceRuleCheckerTest {
         List<ComplianceFinding> findings = checker.check(
                 new CopyText("酵素飲", List.of(), "衛署食字第1234567890號許可。"));
         assertTrue(findings.stream().anyMatch(f -> f.riskLevel() == RiskLevel.MEDIUM));
+    }
+
+    @Test
+    @DisplayName("資料庫沒有啟用規則時明確報錯，不全部放行")
+    void failsWhenNoRulesLoaded() {
+        ComplianceRuleChecker empty = new ComplianceRuleChecker(List.of());
+        assertThrows(IllegalStateException.class,
+                () -> empty.check(new CopyText("酵素飲", List.of(), "清爽酸甜。")));
     }
 }
