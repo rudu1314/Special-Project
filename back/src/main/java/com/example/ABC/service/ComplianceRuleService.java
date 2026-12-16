@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,7 @@ import com.example.ABC.vo.RspCode;
 public class ComplianceRuleService {
 	@Autowired ComplianceRuleRepository complianceRuleRepository;
 	@Autowired CategoryRepository categoryRepository;
+	@Autowired JdbcTemplate jdbcTemplate;
 	
 	/** 轉換 Response DTO 的方法 */
 	private ComplianceRuleResponse ToResponse(ComplianceRule rule) {
@@ -44,7 +46,7 @@ public class ComplianceRuleService {
 	@Transactional(readOnly = true)
 	public AppResponse<List<ComplianceRuleResponse>> getRulesByFilter(Long categoryId, Boolean enabled){
 		List<ComplianceRule> rules = complianceRuleRepository.findByFilter(categoryId, enabled);
-		
+	
 		return AppResponse.success(rules.stream().map(rule -> {
 			ComplianceRuleResponse rsp = ToResponse(rule);
 			return rsp;

@@ -31,7 +31,7 @@ public class ComplianceRuleController {
 	/** 查詢規則 */
 	@GetMapping("/rules")
 	public AppResponse<List<ComplianceRuleResponse>> getRules(
-			@RequestParam(name="id", required=false) Long categoryId, 
+			@RequestParam(name="categoryId", required=false) Long categoryId, 
 			@RequestParam(name="enabled", required=false) Boolean enabled){
 		
 		return complianceService.getRulesByFilter(categoryId, enabled);
