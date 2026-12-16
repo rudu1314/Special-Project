@@ -266,7 +266,6 @@ public class CopyService {
 
     // 送審前檢查目前版本的高風險項目
     public Copy submitForReview(Long id) {
-
         Copy copy = getCopyById(id);
         CopyVersion version = getCurrentVersion(copy);
 
@@ -286,7 +285,7 @@ public class CopyService {
         }
 
         copy.setStatus("SUBMITTED");
-
+        
         return copyRepository.save(copy);
     }
 }
