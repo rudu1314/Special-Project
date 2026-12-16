@@ -8,8 +8,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.ABC.dto.ComplianceRuleResponse;
+import com.example.ABC.dto.UpdateComplianceRuleRequest;
+import com.example.ABC.entity.Category;
 import com.example.ABC.entity.ComplianceRule;
 import com.example.ABC.exception.BizException;
+import com.example.ABC.repository.CategoryRepository;
 import com.example.ABC.repository.ComplianceRuleRepository;
 import com.example.ABC.vo.AppResponse;
 import com.example.ABC.vo.RspCode;
@@ -17,6 +20,7 @@ import com.example.ABC.vo.RspCode;
 @Service
 public class ComplianceRuleService {
 	@Autowired ComplianceRuleRepository complianceRuleRepository;
+	@Autowired CategoryRepository categoryRepository;
 	
 	// 轉換 Response DTO 的方法
 	
@@ -35,7 +39,7 @@ public class ComplianceRuleService {
 	        );
 	}
 	
-	/** 根據 categoryId 以及 enabled 的查詢功能<br> 
+	/** 根據 categoryId 以及 enabled 的規則查詢功能<br> 
 	 * 參數為 null 時代表不對該參數篩選，皆為空值等於 findAll*/
 	@Transactional(readOnly = true)
 	public AppResponse<List<ComplianceRuleResponse>> getRulesByFilter(Long categoryId, Boolean enabled){
@@ -49,7 +53,8 @@ public class ComplianceRuleService {
 	
 	// TODO: 新增 rule 的功能
 	
-	// TODO: 更改 enabled 的功能
+	
+	/** 啟用/停用規則 */
 	@Transactional
 	public AppResponse<ComplianceRuleResponse> updateRuleEnabled(
 			Long id, Boolean enabled){
@@ -63,5 +68,47 @@ public class ComplianceRuleService {
 	}
 	
 	// TODO: 編輯功能
+	/** 根據傳入的 request 編輯規則 */
+	@Transactional
+	public AppResponse<ComplianceRuleResponse> updateRule(
+			Long id,
+			UpdateComplianceRuleRequest request){
+		ComplianceRule rule = complianceRuleRepository.findById(id).
+				orElseThrow(() -> new BizException(RspCode.NOT_FOUND, "ComplianceRule not found: " + id));
+		
+		// 根據 request 更新 rule 欄位
+		// TODO: 根據 request 更新 rule 
+		// ruleCode 若已被其他規則使用，回傳重複錯誤
+		if (complianceRuleRepository.existsByRuleCodeAndIdNot(
+		        request.ruleCode(), id)) {
+		    throw new BizException(
+		            RspCode.DUPLICATE_ERROR,
+		            "ruleCode already exists: " + request.ruleCode());
+		}
+
+		// 依 categoryId 查找分類
+		Category category = categoryRepository.findById(request.categoryId())
+		        .orElseThrow(() -> new BizException(
+		                RspCode.NOT_FOUND,
+		                "Category not found: " + request.categoryId()));
+
+		// 將 request 欄位套用到既有 rule
+		rule.setRuleCode(request.ruleCode());
+		rule.setCategory(category);
+		rule.setMatchType(request.matchType());
+		rule.setPattern(request.pattern());
+		rule.setRiskLevel(request.riskLevel());
+		rule.setLegalBasis(request.legalBasis());
+		rule.setReason(request.reason());
+		rule.setSuggestion(request.suggestion());
+		rule.setEnabled(request.enabled());
+		
+		
+		ComplianceRule savedRule = complianceRuleRepository.save(rule);
+		
+		return AppResponse.success(ToResponse(savedRule));
+		
+	}
+	
 	
 }

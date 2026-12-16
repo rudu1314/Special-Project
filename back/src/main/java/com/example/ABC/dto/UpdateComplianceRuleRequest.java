@@ -13,5 +13,5 @@ public record UpdateComplianceRuleRequest(
 		@NotBlank String legalBasis,
 		@NotBlank String reason,
 		String suggestion,
-		@NotBlank Boolean enabled
+		@NotNull Boolean enabled
 		) {}

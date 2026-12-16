@@ -5,13 +5,14 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.ABC.dto.ComplianceRuleResponse;
+import com.example.ABC.dto.UpdateComplianceRuleRequest;
 import com.example.ABC.dto.UpdateRuleEnabledResquest;
 import com.example.ABC.service.ComplianceRuleService;
 import com.example.ABC.vo.AppResponse;
@@ -24,6 +25,8 @@ public class ComplianceRuleController {
 	@Autowired ComplianceRuleService complianceService;
 	
 	// 規則查詢與維護
+	
+	/** 查詢規則 */
 	@GetMapping("/rules")
 	public AppResponse<List<ComplianceRuleResponse>> getRules(
 			@RequestParam(name="id", required=false) Long categoryId, 
@@ -36,12 +39,18 @@ public class ComplianceRuleController {
 	
 	
 	// TODO: 規則編輯
+	@PutMapping("/rules")
+	public AppResponse<ComplianceRuleResponse> updateRule(
+			@RequestParam(name="id", required=true) Long id,
+			@Valid @RequestBody UpdateComplianceRuleRequest request){
+		
+		return complianceService.updateRule(id, request);
+	}
 	
-	
-	// TODO: 規則停用/啟用
-	@PatchMapping("/rules/{id}/enabled")
+	/** 規則停用/啟用（只更動 enabled 故用 patch */
+	@PatchMapping("/rules")
 	public AppResponse<ComplianceRuleResponse> updateRuleEnabled(
-	        @PathVariable Long id,
+	        @RequestParam(name="id", required=true) Long id,
 	        @Valid @RequestBody UpdateRuleEnabledResquest request) {
 	    return complianceService.updateRuleEnabled(id, request.enabled());
 	}
