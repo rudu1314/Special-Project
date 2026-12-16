@@ -48,8 +48,17 @@ public class ComplianceRuleService {
 	// TODO: 新增 rule 的功能
 	
 	// TODO: 更改 enabled 的功能
-//	@Transactional
-//	public AppResponse<ComplianceRuleResponse>
+	@Transactional
+	public AppResponse<ComplianceRuleResponse> updateRuleEnabled(
+			Long id, Boolean enabled){
+		ComplianceRule rule = complianceRuleRepository.findById(id).
+				orElseThrow(() -> new RuntimeException("ComplianceRule not found" + id));
+		
+		rule.setEnabled(enabled);
+		ComplianceRule savedRule = complianceRuleRepository.save(rule);
+		
+		return AppResponse.success(ToResponse(savedRule));
+	}
 	
 	// TODO: 編輯功能
 	
