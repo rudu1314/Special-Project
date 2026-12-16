@@ -14,8 +14,10 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
-import com.example.ABC.copycompliance.compliance.ComplianceRuleEntity;
 import com.example.ABC.copycompliance.compliance.ComplianceRuleRepository;
+import com.example.ABC.entity.Category;
+import com.example.ABC.entity.CategoryRepository;
+import com.example.ABC.entity.ComplianceRule;
 import com.example.ABC.copycompliance.law.LawArticleEntity;
 import com.example.ABC.copycompliance.law.LawArticleRepository;
 import com.example.ABC.copycompliance.law.LawEntity;
@@ -42,15 +44,18 @@ public class ComplianceDataSeeder implements ApplicationRunner {
     private static final String LAW_NAME = "食品安全衛生管理法";
 
     private final ComplianceRuleRepository ruleRepository;
+    private final CategoryRepository categoryRepository;
     private final LawRepository lawRepository;
     private final LawArticleRepository lawArticleRepository;
     private final JsonMapper jsonMapper;
 
     public ComplianceDataSeeder(ComplianceRuleRepository ruleRepository,
+                                CategoryRepository categoryRepository,
                                 LawRepository lawRepository,
                                 LawArticleRepository lawArticleRepository,
                                 JsonMapper jsonMapper) {
         this.ruleRepository = ruleRepository;
+        this.categoryRepository = categoryRepository;
         this.lawRepository = lawRepository;
         this.lawArticleRepository = lawArticleRepository;
         this.jsonMapper = jsonMapper;
@@ -68,7 +73,14 @@ public class ComplianceDataSeeder implements ApplicationRunner {
             log.info("compliance_rules 已有 {} 條規則，跳過自動匯入", existing);
             return;
         }
-        List<ComplianceRuleEntity> rules = new ArrayList<>();
+        Category food = categoryRepository.findByCode("FOOD").orElseGet(() -> {
+            Category c = new Category();
+            c.setCode("FOOD");
+            c.setName("食品");
+            c.setEnabled(true);
+            return categoryRepository.save(c);
+        });
+        List<ComplianceRule> rules = new ArrayList<>();
         ClassPathResource resource = new ClassPathResource("compliance/food-compliance-rules.csv");
         try (InputStream in = resource.getInputStream();
              BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
@@ -82,9 +94,17 @@ public class ComplianceDataSeeder implements ApplicationRunner {
                 if (line.isBlank()) continue;
                 List<String> c = parseCsvLine(line);
                 if (c.size() < 9) continue;
-                rules.add(new ComplianceRuleEntity(
-                        c.get(0), c.get(1), c.get(2), c.get(3), c.get(4),
-                        c.get(5), c.get(6), c.get(7), "true".equalsIgnoreCase(c.get(8))));
+                ComplianceRule rule = new ComplianceRule();
+                rule.setRuleCode(c.get(0));
+                rule.setCategory(food);
+                rule.setMatchType(c.get(2));
+                rule.setPattern(c.get(3));
+                rule.setRiskLevel(c.get(4));
+                rule.setLegalBasis(c.get(5));
+                rule.setReason(c.get(6));
+                rule.setSuggestion(c.get(7));
+                rule.setEnabled("true".equalsIgnoreCase(c.get(8)));
+                rules.add(rule);
             }
         }
         ruleRepository.saveAll(rules);
