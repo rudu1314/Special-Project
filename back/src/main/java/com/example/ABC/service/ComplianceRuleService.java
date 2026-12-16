@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.ABC.dto.ComplianceRuleResponse;
+import com.example.ABC.dto.CreateComplianceRuleRequest;
 import com.example.ABC.dto.UpdateComplianceRuleRequest;
 import com.example.ABC.entity.Category;
 import com.example.ABC.entity.ComplianceRule;
@@ -22,8 +23,7 @@ public class ComplianceRuleService {
 	@Autowired ComplianceRuleRepository complianceRuleRepository;
 	@Autowired CategoryRepository categoryRepository;
 	
-	// 轉換 Response DTO 的方法
-	
+	/** 轉換 Response DTO 的方法 */
 	private ComplianceRuleResponse ToResponse(ComplianceRule rule) {
 	    return new ComplianceRuleResponse(
 	            rule.getId(),
@@ -52,6 +52,39 @@ public class ComplianceRuleService {
 	}
 	
 	// TODO: 新增 rule 的功能
+	/** 新增規則 */
+	@Transactional
+	public AppResponse<ComplianceRuleResponse> createRule(
+			CreateComplianceRuleRequest request){
+		// 先確認 request 沒有問題
+		// 排除相同 ruleCode 的狀況
+		if(complianceRuleRepository.existsByRuleCode(request.ruleCode())) {
+			throw new BizException(
+					RspCode.DUPLICATE_ERROR,
+					"ruleCode already exists: "+ request.ruleCode());
+		}
+		
+		// 確定 request 所設的 category 存在並且取出該資料
+		Category category = categoryRepository.findById(request.categoryId()).
+				orElseThrow(() -> new BizException(
+						RspCode.NOT_FOUND,
+						"Category not found:" + request.categoryId()));
+		
+		// 新增 ComplianceRule ，設定好資料後儲存至資料庫
+		ComplianceRule rule = new ComplianceRule();
+		rule.setRuleCode(request.ruleCode());
+		rule.setCategory(category);
+		rule.setMatchType(request.matchType());
+		rule.setPattern(request.pattern());
+		rule.setRiskLevel(request.riskLevel());
+		rule.setLegalBasis(request.legalBasis());
+		rule.setReason(request.reason());
+		rule.setSuggestion(request.suggestion());
+		// 預設ComplianceRule在剛建立時的 enabled 為 true，不需要另外設定。
+		
+		ComplianceRule savedRule = complianceRuleRepository.save(rule);
+		return AppResponse.success(ToResponse(savedRule));
+	}
 	
 	
 	/** 啟用/停用規則 */
@@ -67,7 +100,6 @@ public class ComplianceRuleService {
 		return AppResponse.success(ToResponse(savedRule));
 	}
 	
-	// TODO: 編輯功能
 	/** 根據傳入的 request 編輯規則 */
 	@Transactional
 	public AppResponse<ComplianceRuleResponse> updateRule(

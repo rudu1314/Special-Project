@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.ABC.dto.ComplianceRuleResponse;
+import com.example.ABC.dto.CreateComplianceRuleRequest;
 import com.example.ABC.dto.UpdateComplianceRuleRequest;
 import com.example.ABC.dto.UpdateRuleEnabledResquest;
 import com.example.ABC.service.ComplianceRuleService;
@@ -36,9 +38,14 @@ public class ComplianceRuleController {
 	}
 	
 	// TODO: 規則新增
+	@PostMapping("/rules")
+	public AppResponse<ComplianceRuleResponse> createRule(
+			@Valid @RequestBody CreateComplianceRuleRequest request){
+		return complianceService.createRule(request);
+	}
 	
 	
-	// TODO: 規則編輯
+	/** 規則編輯 */
 	@PutMapping("/rules")
 	public AppResponse<ComplianceRuleResponse> updateRule(
 			@RequestParam(name="id", required=true) Long id,
