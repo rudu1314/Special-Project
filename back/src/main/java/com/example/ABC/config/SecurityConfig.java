@@ -13,7 +13,7 @@ public class SecurityConfig {
 	            throws Exception {
 	        http
 	            .csrf(csrf ->
-	                csrf.ignoringRequestMatchers("/copies/**")
+	                csrf.ignoringRequestMatchers("/copies/**", "/categories/**","/templates/**")
 	            )
 	            .authorizeHttpRequests(auth ->
 	                auth.anyRequest().authenticated()
