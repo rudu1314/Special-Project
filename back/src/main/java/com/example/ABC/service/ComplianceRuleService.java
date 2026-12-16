@@ -9,8 +9,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.ABC.dto.ComplianceRuleResponse;
 import com.example.ABC.entity.ComplianceRule;
+import com.example.ABC.exception.BizException;
 import com.example.ABC.repository.ComplianceRuleRepository;
 import com.example.ABC.vo.AppResponse;
+import com.example.ABC.vo.RspCode;
 
 @Service
 public class ComplianceRuleService {
@@ -52,7 +54,7 @@ public class ComplianceRuleService {
 	public AppResponse<ComplianceRuleResponse> updateRuleEnabled(
 			Long id, Boolean enabled){
 		ComplianceRule rule = complianceRuleRepository.findById(id).
-				orElseThrow(() -> new RuntimeException("ComplianceRule not found" + id));
+				orElseThrow(() -> new BizException(RspCode.NOT_FOUND, "ComplianceRule not found: " + id));
 		
 		rule.setEnabled(enabled);
 		ComplianceRule savedRule = complianceRuleRepository.save(rule);
