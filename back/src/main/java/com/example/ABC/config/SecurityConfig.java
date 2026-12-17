@@ -12,11 +12,22 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/v1/compliance/**"))
+        		.csrf(csrf -> csrf.ignoringRequestMatchers(
+        		        "/api/v1/compliance/**",
+        		        "/api/copies/**"
+        		))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/index.html", "/favicon.ico", "/error", "/api/v1/compliance/**").permitAll()
+                		.requestMatchers(
+                			    "/",
+                			    "/index.html",
+                			    "/favicon.ico",
+                			    "/error",
+                			    "/api/v1/compliance/**",
+                			    "/api/copies",
+                			    "/api/copies/**"
+                			).permitAll()
                         .anyRequest().authenticated())
                 .build();
     }

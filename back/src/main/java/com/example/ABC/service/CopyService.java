@@ -8,7 +8,11 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.ABC.dto.CopyCheckResponse;
+import com.example.ABC.dto.CopyListResponse;
 import com.example.ABC.dto.CopyRequest;
+import com.example.ABC.dto.CopyVersionResponse;
+import com.example.ABC.copycompliance.compliance.ComplianceField;
 import com.example.ABC.entity.ComplianceFinding;
 import com.example.ABC.entity.ComplianceRule;
 import com.example.ABC.entity.Copy;
@@ -50,12 +54,55 @@ public class CopyService {
         return copyRepository.findAll();
     }
 
+    // 提供前端使用的文案清單
+    @Transactional(readOnly = true)
+    public List<CopyListResponse> getCopyList() {
+
+        return copyRepository.findAll().stream()
+                .map(copy -> {
+                    CopyVersion version = copyVersionRepository
+                            .findByCopyIdAndVersionNo(
+                                    copy.getId(),
+                                    copy.getCurrentVersion())
+                            .orElse(null);
+
+                    return new CopyListResponse(
+                            copy.getId(),
+                            copy.getProduct().getName(),
+                            version != null ? version.getTitle() : "",
+                            copy.getStatus(),
+                            copy.getCurrentVersion()
+                    );
+                })
+                .toList();
+    }
+
     // 根據 ID 查詢商品文案
     @Transactional(readOnly = true)
     public Copy getCopyById(Long id) {
         return copyRepository.findById(id)
                 .orElseThrow(() ->
                         new RuntimeException("找不到商品文案"));
+    }
+
+    // 取得指定文案的目前版本
+    @Transactional(readOnly = true)
+    public CopyVersionResponse getCurrentVersionResponse(Long id) {
+
+        Copy copy = getCopyById(id);
+
+        CopyVersion version = getCurrentVersion(copy);
+
+        CopyVersionResponse response = new CopyVersionResponse();
+
+        response.setCopyId(copy.getId());
+        response.setProductId(copy.getProduct().getId());
+        response.setVersionNo(version.getVersionNo());
+        response.setTitle(version.getTitle());
+        response.setBullets(version.getBullets());
+        response.setDescription(version.getDescription());
+
+        return response;
     }
 
     // 新增商品文案，同時建立第 1 版
@@ -101,9 +148,11 @@ public class CopyService {
         Copy copy = getCopyById(id);
 
         if (!"DRAFT".equals(copy.getStatus())
-                && !"REJECTED".equals(copy.getStatus())) {
+                && !"REJECTED".equals(copy.getStatus())
+                && !"CHECKED".equals(copy.getStatus())) {
+
             throw new IllegalStateException(
-                    "只有草稿或退回的文案才能修改");
+                    "只有草稿、檢核完成或退回的文案才能修改");
         }
 
         if (request.getProductId() == null) {
@@ -144,44 +193,75 @@ public class CopyService {
                         new RuntimeException("找不到目前的文案版本"));
     }
 
-    // 組合目前版本的文案內容
-    private String buildContent(
-            Copy copy, CopyVersion version) {
+    // 檢查單一欄位的法規規則
+    private void checkField(
+            CopyVersion version,
+            String text,
+            ComplianceField field,
+            Integer bulletIndex,
+            List<ComplianceRule> rules) {
 
-        StringBuilder content = new StringBuilder();
-
-        Product product = copy.getProduct();
-
-        if (product != null && product.getName() != null) {
-            content.append(product.getName()).append("\n");
+        if (text == null || text.isBlank()) {
+            return;
         }
 
-        if (version.getTitle() != null) {
-            content.append(version.getTitle()).append("\n");
-        }
+        for (ComplianceRule rule : rules) {
 
-        if (version.getBullets() != null) {
-            for (String bullet : version.getBullets()) {
-                if (bullet != null) {
-                    content.append(bullet).append("\n");
+            String rulePattern = rule.getPattern();
+
+            if (rulePattern == null || rulePattern.isEmpty()) {
+                continue;
+            }
+
+            Pattern pattern;
+
+            try {
+                if ("REGEX".equalsIgnoreCase(rule.getMatchType())) {
+                    pattern = Pattern.compile(rulePattern);
+                } else if ("KEYWORD".equalsIgnoreCase(rule.getMatchType())) {
+                    pattern = Pattern.compile(Pattern.quote(rulePattern));
+                } else {
+                    continue;
                 }
+            } catch (Exception e) {
+                continue;
+            }
+
+            Matcher matcher = pattern.matcher(text);
+
+            while (matcher.find()) {
+
+                ComplianceFinding finding = new ComplianceFinding();
+
+                finding.setCopyVersion(version);
+                finding.setRule(rule);
+                finding.setDetector("RULE");
+
+                finding.setField(field.name());
+                finding.setBulletIndex(bulletIndex);
+
+                finding.setMatchedText(matcher.group());
+                finding.setStartPos(matcher.start());
+                finding.setEndPos(matcher.end());
+
+                finding.setRiskLevel(rule.getRiskLevel());
+                finding.setLegalBasis(rule.getLegalBasis());
+                finding.setReason(rule.getReason());
+                finding.setSuggestion(rule.getSuggestion());
+                finding.setResolved(false);
+
+                findingRepository.save(finding);
             }
         }
-
-        if (version.getDescription() != null) {
-            content.append(version.getDescription()).append("\n");
-        }
-
-        return content.toString();
     }
 
     // 執行商品文案法規檢核
-    public Copy checkCompliance(Long id) {
+    public CopyCheckResponse checkCompliance(Long id) {
 
         Copy copy = getCopyById(id);
         CopyVersion version = getCurrentVersion(copy);
 
-        // 只清除目前版本之前的檢核結果
+        // 只刪除目前版本的舊檢核結果
         List<ComplianceFinding> oldFindings =
                 findingRepository.findByCopyVersion_Copy_Id(id);
 
@@ -192,65 +272,46 @@ public class CopyService {
             }
         }
 
-        String content = buildContent(copy, version);
-
+        // 取得商品類別的啟用規則
         Long categoryId = copy.getProduct()
                 .getCategory().getId();
 
         List<ComplianceRule> rules =
-                ruleRepository.findByEnabledTrueAndCategoryId(
-                        categoryId);
+                ruleRepository.findByEnabledTrueAndCategoryId(categoryId);
 
-        for (ComplianceRule rule : rules) {
+        // 檢查標題
+        checkField(
+                version,
+                version.getTitle(),
+                ComplianceField.TITLE,
+                null,
+                rules
+        );
 
-            String rulePattern = rule.getPattern();
+        // 檢查每一項賣點
+        if (version.getBullets() != null) {
+            for (int i = 0; i < version.getBullets().size(); i++) {
 
-            if (rulePattern == null || rulePattern.isEmpty()) {
-                continue;
-            }
-
-            Matcher matcher;
-
-            try {
-                if ("REGEX".equalsIgnoreCase(rule.getMatchType())) {
-                    matcher = Pattern.compile(rulePattern)
-                            .matcher(content);
-
-                } else if ("KEYWORD".equalsIgnoreCase(
-                        rule.getMatchType())) {
-
-                    matcher = Pattern.compile(
-                            Pattern.quote(rulePattern))
-                            .matcher(content);
-
-                } else {
-                    continue;
-                }
-
-            } catch (Exception e) {
-                continue;
-            }
-
-            while (matcher.find()) {
-
-                ComplianceFinding finding =
-                        new ComplianceFinding();
-
-                finding.setCopyVersion(version);
-                finding.setRule(rule);
-                finding.setDetector("RULE");
-                finding.setMatchedText(matcher.group());
-                finding.setStartPos(matcher.start());
-                finding.setEndPos(matcher.end());
-                finding.setRiskLevel(rule.getRiskLevel());
-                finding.setReason(rule.getReason());
-                finding.setSuggestion(rule.getSuggestion());
-                finding.setResolved(false);
-
-                findingRepository.save(finding);
+                checkField(
+                        version,
+                        version.getBullets().get(i),
+                        ComplianceField.BULLET,
+                        i,
+                        rules
+                );
             }
         }
 
+        // 檢查商品描述
+        checkField(
+                version,
+                version.getDescription(),
+                ComplianceField.DESCRIPTION,
+                null,
+                rules
+        );
+
+        // 計算目前版本的高風險數量
         long highRiskCount =
                 findingRepository.countByCopyVersion_IdAndRiskLevel(
                         version.getId(), "HIGH");
@@ -261,11 +322,66 @@ public class CopyService {
             copy.setStatus("DRAFT");
         }
 
-        return copyRepository.save(copy);
+        copyRepository.save(copy);
+
+        // 整理檢核結果回傳前端
+        return getCopyCheckResponse(copy, version);
+    }
+
+    // 整理法規檢核結果
+    private CopyCheckResponse getCopyCheckResponse(
+            Copy copy,
+            CopyVersion version) {
+
+        List<ComplianceFinding> findings =
+                findingRepository.findByCopyVersion_Copy_Id(copy.getId())
+                        .stream()
+                        .filter(f -> f.getCopyVersion().getId()
+                                .equals(version.getId()))
+                        .toList();
+
+        List<CopyCheckResponse.FindingResponse> results =
+                findings.stream()
+                        .map(f -> new CopyCheckResponse.FindingResponse(
+                                f.getField(),
+                                f.getBulletIndex(),
+                                f.getMatchedText(),
+                                f.getStartPos() == null ? 0 : f.getStartPos(),
+                                f.getEndPos() == null ? 0 : f.getEndPos(),
+                                f.getRiskLevel(),
+                                f.getLegalBasis(),
+                                f.getReason(),
+                                f.getSuggestion()
+                        ))
+                        .toList();
+
+        long high = findings.stream()
+                .filter(f -> "HIGH".equalsIgnoreCase(f.getRiskLevel()))
+                .count();
+
+        long medium = findings.stream()
+                .filter(f -> "MEDIUM".equalsIgnoreCase(f.getRiskLevel()))
+                .count();
+
+        long low = findings.stream()
+                .filter(f -> "LOW".equalsIgnoreCase(f.getRiskLevel())
+                        || "HINT".equalsIgnoreCase(f.getRiskLevel()))
+                .count();
+
+        return new CopyCheckResponse(
+                copy.getId(),
+                version.getVersionNo(),
+                copy.getStatus(),
+                high,
+                medium,
+                low,
+                results
+        );
     }
 
     // 送審前檢查目前版本的高風險項目
     public Copy submitForReview(Long id) {
+
         Copy copy = getCopyById(id);
         CopyVersion version = getCurrentVersion(copy);
 
@@ -285,7 +401,7 @@ public class CopyService {
         }
 
         copy.setStatus("SUBMITTED");
-        
+
         return copyRepository.save(copy);
     }
 }

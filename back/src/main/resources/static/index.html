@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文案法規檢核（測試頁）</title>
+<style>
+  body { font-family: "Microsoft JhengHei", sans-serif; max-width: 820px; margin: 24px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 20px; }
+  label { display: block; font-weight: bold; margin: 16px 0 6px; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; }
+  textarea { min-height: 72px; }
+  button { margin-top: 18px; padding: 10px 28px; font-size: 16px; border: 0; border-radius: 6px; background: #1565c0; color: #fff; cursor: pointer; }
+  button:disabled { background: #90a4ae; cursor: wait; }
+  button.secondary { background: #eceff1; color: #333; margin-left: 8px; }
+  #result { margin-top: 24px; }
+  .banner { padding: 14px 16px; border-radius: 8px; font-size: 17px; font-weight: bold; }
+  .banner.ok { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+  .banner.bad { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; }
+  .banner.warn { background: #fff8e1; color: #ef6c00; border: 1px solid #ffe082; }
+  .banner.error { background: #eceff1; color: #37474f; border: 1px solid #b0bec5; }
+  .preview { background: #fafafa; border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px 16px; margin-top: 14px; line-height: 1.9; }
+  .preview .field-name { color: #777; font-size: 13px; }
+  mark { padding: 1px 3px; border-radius: 3px; }
+  mark.HIGH { background: #ffcdd2; }
+  mark.MEDIUM { background: #ffe0b2; }
+  mark.HINT { background: #fff9c4; }
+  .finding { border: 1px solid #e0e0e0; border-left: 6px solid #bbb; border-radius: 6px; padding: 10px 14px; margin-top: 10px; }
+  .finding.HIGH { border-left-color: #c62828; }
+  .finding.MEDIUM { border-left-color: #ef6c00; }
+  .finding.HINT { border-left-color: #f9a825; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; color: #fff; font-size: 13px; font-weight: bold; }
+  .badge.HIGH { background: #c62828; }
+  .badge.MEDIUM { background: #ef6c00; }
+  .badge.HINT { background: #f9a825; }
+  .finding p { margin: 6px 0; }
+  .disclaimer { color: #777; font-size: 13px; margin-top: 16px; }
+  .rewrite-all-button { background: #00695c; }
+  .auto-check-status { color: #666; font-size: 13px; margin: 8px 0; }
+  .import-dialog { width: min(640px, calc(100% - 32px)); max-width: 640px; padding: 0; border: 0; border-radius: 14px; box-shadow: 0 18px 60px #0005; color: #222; }
+  .import-dialog::backdrop { background: #0008; }
+  .import-modal { padding: 22px; }
+  .import-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .import-heading h2 { margin: 0; font-size: 20px; }
+  .dialog-close { margin: 0; padding: 4px 10px; background: transparent; color: #555; font-size: 24px; }
+  .drop-zone { display: grid; place-items: center; gap: 10px; min-height: 190px; padding: 20px; border: 2px dashed #aab4c0; border-radius: 10px; background: #f7f9fc; text-align: center; }
+  .drop-zone.dragging { border-color: #1565c0; background: #eaf3ff; }
+  .drop-icon { font-size: 38px; line-height: 1; }
+  .file-picker-button { margin: 0; padding: 0; background: transparent; color: #1565c0; text-decoration: underline; }
+  .drop-zone small { color: #687385; }
+  .import-file-name { min-height: 22px; margin: 12px 0 4px; font-size: 14px; }
+  .import-quota-note { padding: 10px 12px; border-radius: 8px; background: #fff7e0; color: #684b00; font-size: 13px; line-height: 1.6; }
+  .import-status { min-height: 20px; color: #555; font-size: 13px; }
+  .import-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .import-actions button { margin-top: 8px; }
+  .import-actions .secondary { margin-left: 0; }
+  /* FR-06 管理面板檢核結果 */
+.compliance-summary {
+  padding: 14px;
+  margin-top: 14px;
+  border-radius: 8px;
+  background: #f5f7fa;
+  border: 1px solid #dce2e8;
+  line-height: 1.8;
+}
+
+.compliance-summary.success {
+  background: #e8f5e9;
+  border-color: #a5d6a7;
+}
+
+.compliance-summary.danger {
+  background: #ffebee;
+  border-color: #ef9a9a;
+}
+
+.compliance-summary.warning {
+  background: #fff8e1;
+  border-color: #ffe082;
+}
+
+.managed-finding {
+  border: 1px solid #ddd;
+  border-left: 6px solid #999;
+  border-radius: 8px;
+  padding: 14px;
+  margin-top: 12px;
+  background: #fff;
+  line-height: 1.8;
+}
+
+.managed-finding.HIGH {
+  border-left-color: #c62828;
+}
+
+.managed-finding.MEDIUM {
+  border-left-color: #ef6c00;
+}
+
+.managed-finding.LOW,
+.managed-finding.HINT {
+  border-left-color: #f9a825;
+}
+
+.managed-finding .matched-text {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #ffebee;
+  color: #c62828;
+  font-weight: bold;
+}
+
+.managed-finding p {
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+
+.managed-risk {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  color: white;
+  font-size: 13px;
+  font-weight: bold;
+  background: #777;
+}
+
+.managed-risk.HIGH {
+  background: #c62828;
+}
+
+.managed-risk.MEDIUM {
+  background: #ef6c00;
+}
+
+.managed-risk.LOW,
+.managed-risk.HINT {
+  background: #f9a825;
+  color: #333;
+}
+
+  /* ===== 精簡版工作區介面 ===== */
+  * { box-sizing: border-box; }
+  body {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 24px 40px;
+    background: #f5f7fb;
+    color: #202938;
+  }
+  .app-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin: 0 -24px 22px;
+    padding: 14px 24px;
+    background: rgba(255,255,255,.96);
+    border-bottom: 1px solid #dce3ec;
+    box-shadow: 0 3px 14px #24364b0d;
+    backdrop-filter: blur(10px);
+  }
+  .app-header h1 { margin: 0; font-size: 20px; }
+  .app-header p { margin: 4px 0 0; color: #718096; font-size: 13px; }
+  .main-tabs { display: flex; gap: 8px; }
+  .main-tabs .tab-button {
+    margin: 0;
+    padding: 10px 18px;
+    border: 1px solid #d8e0ea;
+    border-radius: 9px;
+    background: #f7f9fc;
+    color: #40516a;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .main-tabs .tab-button.active {
+    background: #1565c0;
+    border-color: #1565c0;
+    color: white;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .section-heading { margin: 0 0 16px; }
+  .section-heading h2 { margin: 0; font-size: 21px; }
+  .section-heading p { margin: 5px 0 0; color: #718096; font-size: 13px; }
+  .workspace-grid {
+    display: grid;
+    grid-template-columns: minmax(340px, .9fr) minmax(420px, 1.1fr);
+    align-items: start;
+    gap: 18px;
+  }
+  .editor-pane, .results-pane, .management-shell {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid #e0e6ee;
+    border-radius: 13px;
+    background: #fff;
+    box-shadow: 0 5px 18px #26364b08;
+  }
+  .editor-pane label { margin-top: 12px; }
+  .editor-pane label:first-of-type { margin-top: 0; }
+  input, textarea, select {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+  }
+  textarea { min-height: 90px; }
+  button { border-radius: 8px; }
+  .editor-pane button { margin-top: 12px; }
+  .results-pane { min-height: 300px; }
+  .pane-heading { margin-bottom: 12px; font-size: 16px; font-weight: 800; }
+  #result { margin-top: 0; }
+  .empty-result { color: #8995a5; padding: 12px 0; }
+  .management-shell { padding: 22px; }
+  .management-shell > h2 { margin-top: 22px; font-size: 18px; }
+  #copyManagementPanel { padding-top: 8px; border-top: 1px solid #e7ecf2; }
+  #managedComplianceResult { scroll-margin-top: 100px; }
+  .finding, .managed-finding, .preview { overflow-wrap: anywhere; }
+  .import-dialog { background: white; }
+  @media (max-width: 900px) {
+    body { padding: 0 14px 28px; }
+    .app-header { margin: 0 -14px 16px; padding: 12px 14px; }
+    .workspace-grid { grid-template-columns: 1fr; }
+    .results-pane { min-height: 180px; }
+  }
+  @media (max-width: 560px) {
+    .app-header { align-items: flex-start; flex-direction: column; gap: 12px; }
+    .main-tabs { width: 100%; }
+    .main-tabs .tab-button { flex: 1; padding: 9px 8px; }
+    .editor-pane, .results-pane, .management-shell { padding: 14px; }
+    .editor-pane button, .management-shell button { max-width: 100%; }
+  }
+
+</style>
+</head>
+<body>
+<header class="app-header">
+  <div>
+    <h1>商品文案管理系統</h1>
+    <p>文案編輯、法規檢核與審核作業</p>
+  </div>
+  <nav class="main-tabs" aria-label="主要功能">
+    <button type="button" class="tab-button active" data-tab="check" onclick="showTab('check')">文案檢核</button>
+    <button type="button" class="tab-button" data-tab="manage" onclick="showTab('manage')">商品文案管理</button>
+  </nav>
+</header>
+<main class="app-main">
+<section id="tab-check" class="tab-panel active">
+  <div class="section-heading">
+    <div>
+      <h2>文案檢核工作區</h2>
+      <p>左側編輯文案，右側即時查看檢核結果；修改後再按「開始檢核」。</p>
+    </div>
+  </div>
+  <div class="workspace-grid">
+    <div class="editor-pane">
+
+<label for="title">標題</label>
+<input id="title" value="天然酵素飲" oninput="markCopyChanged()">
+
+<label for="bullets">賣點（一行一點）</label>
+<textarea id="bullets" oninput="markCopyChanged()">幫助排毒，身體更輕盈
+清爽酸甜，餐後一杯剛剛好</textarea>
+
+<label for="description">描述</label>
+<textarea id="description" oninput="markCopyChanged()">每天一杯，有助降血壓，適合忙碌的上班族。</textarea>
+
+<button id="checkBtn" onclick="check()">開始檢核</button>
+<button class="secondary" onclick="fillClean()">填入合規範例</button>
+
+<button id="rewriteAllBtn" class="rewrite-all-button" onclick="rewriteAll()">AI 修改</button>
+<button class="secondary" type="button" onclick="openImportDialog()">匯入文檔</button>
+<div id="autoCheckStatus" class="auto-check-status">請輸入或修改文案後，按「開始檢核」執行檢核。</div>
+
+</div>
+    <aside class="results-pane">
+      <div class="pane-heading">檢核結果</div>
+      <div id="result"><p class="empty-result">尚未執行檢核。</p></div>
+    </aside>
+  </div>
+</section>
+
+<!-- FR-06、FR-07 商品文案管理區 -->
+</section>
+<section id="tab-manage" class="tab-panel">
+<div class="section-heading">
+  <div>
+    <h2>商品文案管理</h2>
+    <p>建立文案、管理版本、執行合規檢查、送審與匯出。</p>
+  </div>
+</div>
+<div class="management-shell">
+
+<label for="copySelect">選擇商品文案</label>
+<select id="copySelect" onchange="selectManagedCopy()">
+  <option value="">載入文案清單中...</option>
+</select>
+
+<button type="button" class="secondary" onclick="loadManagedCopies()">
+  重新載入清單
+</button>
+
+<div id="copyManagementStatus" class="auto-check-status">
+  正在載入商品文案...
+</div>
+
+<hr>
+
+<h2>建立新文案</h2>
+
+<label for="productId">商品 ID</label>
+<input id="productId" type="number" value="1" min="1">
+
+<label for="copySource">文案來源</label>
+<select id="copySource">
+  <option value="MANUAL">人工建立 MANUAL</option>
+  <option value="AI">AI 產生 AI</option>
+</select>
+
+<p class="auto-check-status">
+  建立時會自動取得上方的標題、賣點及描述。
+</p>
+
+<button type="button" onclick="createManagedCopy()">
+  建立商品文案
+</button>
+
+<div id="copyManagementPanel" style="display:none; margin-top:20px;">
+
+  <div class="preview">
+    <b>文案資料</b>
+    <p>文案 ID：<span id="managedCopyId">-</span></p>
+    <p>商品名稱：<span id="managedProductName">-</span></p>
+    <p>文案標題：<span id="managedCopyTitle">-</span></p>
+    <p>版本：<span id="managedCopyVersion">-</span></p>
+    <p>目前狀態：<strong id="managedCopyStatus">-</strong></p>
+  </div>
+  <h2>修改既有文案</h2>
+
+  <p class="auto-check-status">
+    選擇文案後，可以載入目前版本，修改上方的標題、賣點及描述。
+    儲存後會建立新版本，舊版本不會被覆蓋。
+  </p>
+
+  <button type="button" class="secondary"
+          onclick="loadSelectedCopyToEditor()">
+    載入目前文案
+  </button>
+
+  <button type="button"
+          onclick="saveManagedCopyChanges()">
+    儲存修改為新版本
+  </button>
+
+  <div id="editCopyStatus" class="auto-check-status"></div>
+  <h2>FR-06 文案審核</h2>
+
+  <button type="button" onclick="checkManagedCopy()">
+    執行系統合規檢查
+  </button>
+	<!-- FR-06 系統合規檢查結果 -->
+<div id="managedComplianceResult" style="margin-top:20px;">
+</div>
+  <button type="button" onclick="submitManagedCopy()">
+    送出審核
+  </button>
+
+  <label for="reviewerEmail">審核人員 Email</label>
+  <input id="reviewerEmail" type="email"
+         value="test-admin@example.com">
+
+  <label for="reviewComment">審核意見／退回原因</label>
+  <textarea id="reviewComment"
+            placeholder="請輸入審核意見"></textarea>
+
+  <button type="button" onclick="reviewManagedCopy('APPROVED')">
+    核准文案
+  </button>
+
+  <button type="button" class="secondary"
+          onclick="reviewManagedCopy('REJECTED')">
+    退回文案
+  </button>
+
+  <h3>審核紀錄</h3>
+  <button type="button" class="secondary"
+          onclick="loadReviewHistory()">
+    查詢審核紀錄
+  </button>
+  <div id="reviewHistory"></div>
+
+  <h2>FR-07 文案匯出</h2>
+
+  <button type="button" onclick="exportManagedCopy('txt')">
+    匯出 TXT
+  </button>
+
+  <button type="button" class="secondary"
+          onclick="exportManagedCopy('csv')">
+    匯出 CSV
+  </button>
+
+</div>
+</div>
+</section>
+<!-- FR-06、FR-07 商品文案管理區結束 -->
+
+
+
+<dialog id="importDialog" class="import-dialog" aria-labelledby="importDialogTitle">
+  <div class="import-modal">
+    <div class="import-heading">
+      <h2 id="importDialogTitle">匯入文檔</h2>
+      <button class="dialog-close" type="button" aria-label="關閉" onclick="closeImportDialog()">×</button>
+    </div>
+    <div id="dropZone" class="drop-zone" ondragover="handleFileDragOver(event)"
+         ondragleave="handleFileDragLeave(event)" ondrop="handleFileDrop(event)">
+      <div class="drop-icon" aria-hidden="true">📄</div>
+      <strong>將文件拖曳到這裡</strong>
+      <div>或 <button class="file-picker-button" type="button" onclick="chooseLocalFile()">選擇本機檔案</button></div>
+      <small>支援 .txt、.csv、.docx、.pdf；檔案上限 15 MB，PDF 最多 10 頁</small>
+    </div>
+    <input id="importFileInput" type="file" accept=".txt,.csv,.docx,.pdf" hidden onchange="selectImportFile(event)">
+    <div id="importFileName" class="import-file-name">尚未選擇檔案</div>
+    <div class="import-quota-note">每次匯入都會把文件文字送至 AI 整理欄位，會消耗 API 額度；掃描型 PDF 會再逐頁使用 AI Vision OCR，額外消耗額度。</div>
+    <div id="importStatus" class="import-status" role="status"></div>
+    <div class="import-actions">
+      <button class="secondary" id="cancelImportBtn" type="button" onclick="closeImportDialog()">取消</button>
+      <button id="submitImportBtn" type="button" onclick="submitImportFile()" disabled>辨識並填入</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+function fillClean() {
+  document.getElementById('title').value = '天然酵素飲';
+  document.getElementById('bullets').value = '清爽酸甜，餐後一杯剛剛好\n嚴選在地水果，低溫發酵';
+  document.getElementById('description').value = '以新鮮水果低溫發酵製成，口感清爽，適合日常飲用。';
+  markCopyChanged();
+}
+
+function escapeHtml(s) {
+  return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// 依後端回傳的 start/end 在原文上標色（由後往前插，避免位置偏移）
+function highlight(text, findings) {
+  const sorted = [...findings].sort((a, b) => b.start - a.start);
+  // 先在原始字串上切段，再逐段 escape，避免標籤被 escape
+  let segments = [{ text: text, risk: null }];
+  for (const f of sorted) {
+    const next = [];
+    let pos = 0;
+    for (const seg of segments) {
+      const segStart = pos, segEnd = pos + seg.text.length;
+      pos = segEnd;
+      if (seg.risk || f.end <= segStart || f.start >= segEnd) { next.push(seg); continue; }
+      const a = Math.max(f.start, segStart) - segStart;
+      const b = Math.min(f.end, segEnd) - segStart;
+      if (a > 0) next.push({ text: seg.text.slice(0, a), risk: null });
+      next.push({ text: seg.text.slice(a, b), risk: f.riskLevel });
+      if (b < seg.text.length) next.push({ text: seg.text.slice(b), risk: null });
+    }
+    segments = next;
+  }
+  return segments.map(s => s.risk
+    ? '<mark class="' + s.risk + '">' + escapeHtml(s.text) + '</mark>'
+    : escapeHtml(s.text)).join('');
+}
+
+const FIELD_LABEL = { TITLE: '標題', BULLET: '賣點', DESCRIPTION: '描述' };
+const RISK_LABEL = { HIGH: '高風險', MEDIUM: '中風險', HINT: '提示' };
+
+let activeCheckController = null;
+let checkRequestId = 0;
+let selectedImportFile = null;
+let isImporting = false;
+
+function readCopyInput() {
+  return {
+    title: document.getElementById('title').value,
+    bullets: document.getElementById('bullets').value.split('\n').map(s => s.trim()).filter(Boolean),
+    description: document.getElementById('description').value
+  };
+}
+
+function markCopyChanged() {
+  const status = document.getElementById('autoCheckStatus');
+  if (activeCheckController) {
+    activeCheckController.abort();
+    checkRequestId++;
+    activeCheckController = null;
+    document.getElementById('checkBtn').disabled = false;
+    document.getElementById('checkBtn').textContent = '開始檢核';
+  }
+  document.getElementById('result').innerHTML = '';
+  status.textContent = '文案已修改，請按「開始檢核」重新檢核。';
+}
+
+async function check() {
+  const btn = document.getElementById('checkBtn');
+  const result = document.getElementById('result');
+  const status = document.getElementById('autoCheckStatus');
+  const input = readCopyInput();
+  if (!input.title.trim() && input.bullets.length === 0 && !input.description.trim()) {
+    status.textContent = '請至少輸入標題、賣點或描述其中一項。';
+    result.innerHTML = '';
+    return;
+  }
+  const requestId = ++checkRequestId;
+  if (activeCheckController) activeCheckController.abort();
+  const controller = new AbortController();
+  activeCheckController = controller;
+
+  btn.disabled = true;
+  btn.textContent = '檢核中…';
+  result.innerHTML = '';
+  status.textContent = '正在呼叫後端執行檢核…';
+
+  try {
+    const res = await fetch('/api/v1/compliance/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+      signal: controller.signal
+    });
+    const data = await res.json().catch(() => ({}));
+    if (requestId !== checkRequestId) return;
+    if (!res.ok) {
+      result.innerHTML = '<div class="banner error">檢核失敗（HTTP ' + res.status + '）：'
+        + escapeHtml(data.message || '未知錯誤') + '</div>';
+      return;
+    }
+    render(data, input);
+  } catch (e) {
+    if (e.name !== 'AbortError' && requestId === checkRequestId) {
+      result.innerHTML = '<div class="banner error">連不上後端，請確認應用程式有啟動。</div>';
+    }
+  } finally {
+    if (requestId === checkRequestId) {
+      btn.disabled = false;
+      btn.textContent = '開始檢核';
+      status.textContent = '檢核完成；修改文案後請再次按「開始檢核」。';
+      activeCheckController = null;
+    }
+  }
+}
+
+function openImportDialog() {
+  if (isImporting) return;
+  selectedImportFile = null;
+  document.getElementById('importFileInput').value = '';
+  document.getElementById('importFileName').textContent = '尚未選擇檔案';
+  document.getElementById('importStatus').textContent = '';
+  document.getElementById('submitImportBtn').disabled = true;
+  document.getElementById('importDialog').showModal();
+}
+
+function closeImportDialog() {
+  if (!isImporting) document.getElementById('importDialog').close();
+}
+
+function chooseLocalFile() {
+  if (!isImporting) document.getElementById('importFileInput').click();
+}
+
+function setImportFile(file) {
+  const nameNode = document.getElementById('importFileName');
+  const status = document.getElementById('importStatus');
+  const submitButton = document.getElementById('submitImportBtn');
+  const allowedExtension = /\.(txt|csv|docx|pdf)$/i;
+  selectedImportFile = null;
+  submitButton.disabled = true;
+  status.textContent = '';
+
+  if (!file) {
+    nameNode.textContent = '尚未選擇檔案';
+    return;
+  }
+  if (!allowedExtension.test(file.name)) {
+    nameNode.textContent = '不支援的檔案格式';
+    status.textContent = '請選擇 .txt、.csv、.docx 或 .pdf 檔案。';
+    return;
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    nameNode.textContent = file.name;
+    status.textContent = '檔案超過 15 MB，請先縮小或拆分檔案。';
+    return;
+  }
+
+  selectedImportFile = file;
+  nameNode.textContent = file.name + '（' + (file.size / 1024 / 1024).toFixed(2) + ' MB）';
+  submitButton.disabled = false;
+}
+
+function selectImportFile(event) {
+  setImportFile(event.target.files && event.target.files[0]);
+  event.target.value = '';
+}
+
+function handleFileDragOver(event) {
+  event.preventDefault();
+  if (!isImporting) document.getElementById('dropZone').classList.add('dragging');
+}
+
+function handleFileDragLeave(event) {
+  if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) return;
+  document.getElementById('dropZone').classList.remove('dragging');
+}
+
+function handleFileDrop(event) {
+  event.preventDefault();
+  document.getElementById('dropZone').classList.remove('dragging');
+  if (isImporting) return;
+  const files = event.dataTransfer.files;
+  if (files.length !== 1) {
+    document.getElementById('importStatus').textContent = '一次請匯入一個檔案。';
+    return;
+  }
+  setImportFile(files[0]);
+}
+
+async function submitImportFile() {
+  if (!selectedImportFile || isImporting) return;
+
+  const dialog = document.getElementById('importDialog');
+  const status = document.getElementById('importStatus');
+  const submitButton = document.getElementById('submitImportBtn');
+  const cancelButton = document.getElementById('cancelImportBtn');
+  const closeButton = dialog.querySelector('.dialog-close');
+  const formData = new FormData();
+  formData.append('file', selectedImportFile);
+
+  isImporting = true;
+  submitButton.disabled = true;
+  cancelButton.disabled = true;
+  closeButton.disabled = true;
+  submitButton.textContent = '辨識中…';
+  status.textContent = '正在讀取文件並整理欄位，請稍候…';
+
+  try {
+    const response = await fetch('/api/v1/compliance/import', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || '文件匯入失敗（HTTP ' + response.status + '）');
+
+    document.getElementById('title').value = data.title || '';
+    document.getElementById('bullets').value = (data.bullets || []).join('\n');
+    document.getElementById('description').value = data.description || '';
+    markCopyChanged();
+
+    let importMessage = '已從「' + (data.fileName || selectedImportFile.name) + '」填入標題、賣點與描述';
+    if (data.visionOcrUsed) importMessage += '；AI Vision 已辨識 PDF ' + data.visionOcrPages + ' 頁';
+    document.getElementById('autoCheckStatus').textContent = importMessage + '。請按「開始檢核」檢查風險。';
+    selectedImportFile = null;
+    isImporting = false;
+    dialog.close();
+  } catch (error) {
+    status.textContent = '匯入失敗：' + error.message;
+  } finally {
+    isImporting = false;
+    submitButton.disabled = !selectedImportFile;
+    cancelButton.disabled = false;
+    closeButton.disabled = false;
+    submitButton.textContent = '辨識並填入';
+  }
+}
+
+document.getElementById('importDialog').addEventListener('click', event => {
+  if (event.target === event.currentTarget) closeImportDialog();
+});
+document.getElementById('importDialog').addEventListener('cancel', event => {
+  if (isImporting) event.preventDefault();
+});
+
+async function rewriteAll() {
+  const button = document.getElementById('rewriteAllBtn');
+  const status = document.getElementById('autoCheckStatus');
+  const input = readCopyInput();
+  if (!input.title.trim() && input.bullets.length === 0 && !input.description.trim()) {
+    status.textContent = '請至少輸入標題、賣點或描述其中一項。';
+    return;
+  }
+
+  if (activeCheckController) {
+    activeCheckController.abort();
+    activeCheckController = null;
+    checkRequestId++;
+    const checkButton = document.getElementById('checkBtn');
+    checkButton.disabled = false;
+    checkButton.textContent = '開始檢核';
+  }
+
+  const inputSnapshot = JSON.stringify(input);
+  button.disabled = true;
+  button.textContent = 'AI 修改中…';
+  status.textContent = 'AI 正在改寫文案並檢核風險，請稍候…';
+  try {
+    const res = await fetch('/api/v1/compliance/rewrite-all', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || 'AI 修改失敗（HTTP ' + res.status + '）');
+    if (!data.check || !data.check.summary) throw new Error('後端沒有回傳重檢結果。');
+
+    if (JSON.stringify(readCopyInput()) !== inputSnapshot) {
+      throw new Error('文案在 AI 修改期間已變更，為避免覆蓋你的輸入，未套用結果。');
+    }
+
+    document.getElementById('title').value = data.title || '';
+    document.getElementById('bullets').value = (data.bullets || []).join('\n');
+    document.getElementById('description').value = data.description || '';
+    const finalInput = readCopyInput();
+    render(data.check, finalInput);
+
+    const summary = data.check.summary;
+    const attempts = data.rewriteAttempts || 1;
+    if (summary.high === 0) {
+      status.textContent = 'AI 修改已套用並完成重檢：高風險 0 筆、中風險 '
+        + summary.medium + ' 筆、提示 ' + summary.hint + ' 筆（改寫 ' + attempts + ' 輪）。';
+    } else {
+      status.textContent = '已套用目前風險較低的版本並完成重檢，但仍有高風險 '
+        + summary.high + ' 筆；請再逐筆修改。';
+    }
+  } catch (e) {
+    status.textContent = 'AI 修改未套用：' + e.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'AI 修改';
+  }
+}
+
+function render(data, input) {
+  const s = data.summary;
+  let banner;
+  if (!data.hasIssues) {
+    banner = '<div class="banner ok">✓ 未發現問題，可以送審</div>';
+  } else if (!data.submittable) {
+    banner = '<div class="banner bad">✗ 有問題：高風險 ' + s.high + ' 筆、中風險 ' + s.medium
+      + ' 筆、提示 ' + s.hint + ' 筆（有高風險，不可送審）</div>';
+  } else {
+    banner = '<div class="banner warn">⚠ 有中低風險：中風險 ' + s.medium + ' 筆、提示 ' + s.hint
+      + ' 筆（無高風險，可以送審，建議先修正）</div>';
+  }
+
+  const byField = f => data.findings.filter(x => x.field === f);
+  let preview = '<div class="preview">';
+  if (input.title) preview += '<div><span class="field-name">標題：</span>' + highlight(input.title, byField('TITLE')) + '</div>';
+  input.bullets.forEach((b, i) => {
+    preview += '<div><span class="field-name">賣點 ' + (i + 1) + '：</span>'
+      + highlight(b, data.findings.filter(x => x.field === 'BULLET' && x.bulletIndex === i)) + '</div>';
+  });
+  if (input.description) preview += '<div><span class="field-name">描述：</span>' + highlight(input.description, byField('DESCRIPTION')) + '</div>';
+  preview += '</div>';
+
+  const cards = data.findings.map(f =>
+    '<div class="finding ' + f.riskLevel + '">'
+    + '<span class="badge ' + f.riskLevel + '">' + RISK_LABEL[f.riskLevel] + '</span> '
+    + '<b>「' + escapeHtml(f.matchedText) + '」</b>（' + FIELD_LABEL[f.field]
+    + (f.field === 'BULLET' ? '第 ' + (f.bulletIndex + 1) + ' 點' : '') + '）'
+    + '<p>法規依據：' + escapeHtml(f.legalBasis) + '</p>'
+    + '<p>原因：' + escapeHtml(f.reason) + '</p>'
+    + (f.suggestion ? '<p>建議：' + escapeHtml(f.suggestion) + '</p>' : '')
+    + '<p>需要 AI 套用整篇改寫時，請點擊上方「AI 修改」；修改文案後請按「開始檢核」重新檢核。</p>'
+    + '</div>').join('');
+
+  document.getElementById('result').innerHTML =
+    banner + preview + cards + '<p class="disclaimer">' + escapeHtml(data.disclaimer) + '</p>';
+}
+
+//================================
+//FR-06、FR-07 商品文案管理功能
+//================================
+
+let managedCopies = [];
+let selectedManagedCopyId = null;
+
+// 記錄已載入編輯區的文案 ID 和商品 ID
+let loadedCopyId = null;
+let loadedProductId = null;
+
+//顯示 API 錯誤訊息
+async function getApiError(response) {
+  const text = await response.text();
+
+  try {
+      const data = JSON.parse(text);
+      return data.message || data.error || text;
+  } catch {
+      return text;
+  }
+}
+
+//載入商品文案清單
+async function loadManagedCopies() {
+  const status = document.getElementById('copyManagementStatus');
+  const select = document.getElementById('copySelect');
+
+  try {
+      status.textContent = '正在載入商品文案...';
+
+      const response = await fetch('/api/copies/list');
+
+      if (!response.ok) {
+          throw new Error(await getApiError(response));
+      }
+
+      managedCopies = await response.json();
+
+      select.innerHTML = '<option value="">請選擇商品文案</option>';
+
+      managedCopies.forEach(copy => {
+          const option = document.createElement('option');
+          option.value = copy.id;
+          option.textContent =
+              `ID：${copy.id}｜${copy.productName}｜${copy.title}｜${copy.status}`;
+          select.appendChild(option);
+      });
+
+      if (
+          selectedManagedCopyId &&
+          managedCopies.some(c => c.id == selectedManagedCopyId)
+      ) {
+          select.value = selectedManagedCopyId;
+          selectManagedCopy();
+      } else {
+          selectedManagedCopyId = null;
+          select.value = '';
+          document.getElementById('copyManagementPanel').style.display = 'none';
+          status.textContent = `已載入 ${managedCopies.length} 筆商品文案。`;
+      }
+
+  } catch (error) {
+      status.textContent = '載入失敗：' + error.message;
+  }
+}
+
+
+
+//選擇商品文案後，自動載入內容，但不自動切換分頁
+async function selectManagedCopy() {
+ const select = document.getElementById('copySelect');
+ selectedManagedCopyId = select.value || null;
+
+ const panel = document.getElementById('copyManagementPanel');
+ const status = document.getElementById('copyManagementStatus');
+
+ if (!selectedManagedCopyId) {
+     panel.style.display = 'none';
+     return;
+ }
+
+ const copy = managedCopies.find(
+     c => c.id == selectedManagedCopyId
+ );
+
+ if (!copy) return;
+
+ panel.style.display = 'block';
+
+ document.getElementById('managedCopyId').textContent = copy.id;
+ document.getElementById('managedProductName').textContent = copy.productName;
+ document.getElementById('managedCopyTitle').textContent = copy.title || '-';
+ document.getElementById('managedCopyVersion').textContent = copy.currentVersion;
+ document.getElementById('managedCopyStatus').textContent = copy.status;
+
+ status.textContent = `正在載入文案 ID：${copy.id}`;
+
+ // 載入審核紀錄
+ loadReviewHistory();
+
+ // 自動載入最新版本到文案檢核編輯區
+ const loaded = await loadSelectedCopyToEditor();
+
+ if (loaded) {
+     // 不自動切換分頁，讓使用者自行操作
+     document.getElementById('autoCheckStatus').textContent =
+         `已載入文案 ID：${copy.id}，請自行切換至「文案檢核」頁面。`;
+
+     status.textContent = `已選擇文案 ID：${copy.id}，文案內容已載入。`;
+ }
+}
+
+
+
+//取得目前選擇的文案 ID
+function getSelectedCopyId() {
+  if (!selectedManagedCopyId) {
+      alert('請先選擇商品文案！');
+      return null;
+  }
+
+  return selectedManagedCopyId;
+}
+
+//載入目前選擇文案的最新版本
+async function loadSelectedCopyToEditor() {
+ const id = getSelectedCopyId();
+ if (!id) return false;
+
+ const status = document.getElementById('editCopyStatus');
+
+ try {
+     status.textContent = '正在載入目前版本...';
+
+     const response = await fetch(
+         `/api/copies/${id}/current-version`
+     );
+
+     if (!response.ok) {
+         throw new Error(await getApiError(response));
+     }
+
+     const version = await response.json();
+
+     document.getElementById('title').value =
+         version.title || '';
+
+     document.getElementById('bullets').value =
+         (version.bullets || []).join('\n');
+
+     document.getElementById('description').value =
+         version.description || '';
+
+     loadedCopyId = version.copyId;
+     loadedProductId = version.productId;
+
+     markCopyChanged();
+
+     status.textContent =
+         `已載入 V${version.versionNo}，可以開始檢核。`;
+
+     return true;
+
+ } catch (error) {
+     status.textContent = '載入失敗：' + error.message;
+
+     document.getElementById('autoCheckStatus').textContent =
+         '載入文案失敗：' + error.message;
+
+     return false;
+ }
+}
+
+//儲存修改，建立新的文案版本
+async function saveManagedCopyChanges() {
+    const id = getSelectedCopyId();
+    if (!id) return;
+
+    const status = document.getElementById('editCopyStatus');
+
+    // 確認目前編輯區的內容是從所選文案載入的
+    if (String(loadedCopyId) !== String(id) || !loadedProductId) {
+        alert('請先按「載入目前文案」，再進行修改！');
+        return;
+    }
+
+    const title = document.getElementById('title').value.trim();
+
+    const bullets = document.getElementById('bullets').value
+        .split('\n')
+        .map(item => item.trim())
+        .filter(Boolean);
+
+    const description =
+        document.getElementById('description').value.trim();
+
+    if (!title && bullets.length === 0 && !description) {
+        alert('文案不能全部為空！');
+        return;
+    }
+
+    const requestBody = {
+        productId: loadedProductId,
+        title: title,
+        bullets: bullets,
+        description: description
+    };
+
+    try {
+        status.textContent = '正在儲存新版本...';
+
+        const response = await fetch(`/api/copies/${id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(requestBody)
+        });
+
+        if (!response.ok) {
+            throw new Error(await getApiError(response));
+        }
+
+        const result = await response.json();
+
+        status.textContent = '新版本儲存成功！';
+
+        // 保留目前選取的文案 ID
+        selectedManagedCopyId = id;
+
+        // 重新載入文案清單，更新版本和狀態
+        await loadManagedCopies();
+
+        // 重新載入新版本內容
+        await loadSelectedCopyToEditor();
+
+        alert('修改成功！已建立新的文案版本，請重新執行合規檢查。');
+
+    } catch (error) {
+        status.textContent = '儲存失敗：' + error.message;
+    }
+}
+
+//建立商品文案
+//直接取得上方輸入的標題、賣點及描述
+async function createManagedCopy() {
+ const status = document.getElementById('copyManagementStatus');
+ const productId = Number(document.getElementById('productId').value);
+ const source = document.getElementById('copySource').value;
+
+ const title = document.getElementById('title').value.trim();
+
+ const bullets = document.getElementById('bullets').value
+     .split('\n')
+     .map(item => item.trim())
+     .filter(Boolean);
+
+ const description = document.getElementById('description').value.trim();
+
+ // 檢查商品 ID
+ if (!productId || productId <= 0) {
+     alert('請輸入正確的商品 ID！');
+     return;
+ }
+
+ // 檢查文案內容
+ if (!title && bullets.length === 0 && !description) {
+     alert('請至少輸入標題、賣點或描述其中一項！');
+     return;
+ }
+
+ const requestBody = {
+     productId: productId,
+     source: source,
+     title: title,
+     bullets: bullets,
+     description: description
+ };
+
+ try {
+     status.textContent = '正在建立商品文案...';
+
+     const response = await fetch('/api/copies', {
+         method: 'POST',
+         headers: {
+             'Content-Type': 'application/json'
+         },
+         body: JSON.stringify(requestBody)
+     });
+
+     if (!response.ok) {
+         throw new Error(await getApiError(response));
+     }
+
+     const result = await response.json();
+
+     // 記錄新建立的文案 ID
+     selectedManagedCopyId = result.id;
+
+     // 重新載入文案清單
+     await loadManagedCopies();
+
+     // 自動選取新建立的文案
+     if (result.id) {
+         document.getElementById('copySelect').value = result.id;
+         selectManagedCopy();
+     }
+
+     // 自動載入新文案內容
+     await loadSelectedCopyToEditor();
+
+     status.textContent =
+         '商品文案建立成功！文案 ID：' + result.id;
+
+     alert('商品文案建立成功！文案 ID：' + result.id);
+
+ } catch (error) {
+     status.textContent = '建立失敗：' + error.message;
+     alert('建立商品文案失敗：' + error.message);
+ }
+}
+
+
+// FR-06 系統合規檢查
+async function checkManagedCopy() {
+    const id = getSelectedCopyId();
+    if (!id) return;
+
+    const resultContainer =
+        document.getElementById('managedComplianceResult');
+
+    const button = document.querySelector(
+        'button[onclick="checkManagedCopy()"]'
+    );
+
+    try {
+        button.disabled = true;
+        button.textContent = '檢查中...';
+
+        resultContainer.innerHTML =
+            '<p class="auto-check-status">正在執行系統合規檢查，請稍候...</p>';
+
+        const response = await fetch(`/api/copies/${id}/check`, {
+            method: 'POST'
+        });
+
+        if (!response.ok) {
+            throw new Error(await getApiError(response));
+        }
+
+        const data = await response.json();
+
+        // 風險等級文字
+        const riskLabels = {
+            HIGH: '高風險',
+            MEDIUM: '中風險',
+            LOW: '低風險',
+            HINT: '提示'
+        };
+
+        // 欄位名稱
+        const fieldLabels = {
+            TITLE: '標題',
+            BULLET: '賣點',
+            DESCRIPTION: '商品描述'
+        };
+
+        const high = Number(data.highRiskCount || 0);
+        const medium = Number(data.mediumRiskCount || 0);
+        const low = Number(data.lowRiskCount || 0);
+
+        const findings = data.findings || [];
+
+        // 判斷檢核結果
+        let summaryClass = 'success';
+        let summaryText = '✓ 未發現違規項目';
+
+        if (high > 0) {
+            summaryClass = 'danger';
+            summaryText = '✗ 存在高風險項目，目前不可送審';
+        } else if (medium > 0 || low > 0) {
+            summaryClass = 'warning';
+            summaryText = '⚠ 發現部分風險項目，建議修改後再送審';
+        }
+
+        // 顯示檢核摘要
+        let html = `
+            <h3>系統合規檢查結果</h3>
+
+            <div class="compliance-summary ${summaryClass}">
+                <strong>${summaryText}</strong>
+
+                <p>文案 ID：${escapeHtml(String(data.copyId))}</p>
+                <p>檢查版本：V${escapeHtml(String(data.versionNo))}</p>
+                <p>目前狀態：${escapeHtml(data.status || '-')}</p>
+
+                <hr>
+
+                <p>
+                    <strong>高風險：</strong>${high} 筆
+                   　
+                    <strong>中風險：</strong>${medium} 筆
+                   　
+                    <strong>低風險／提示：</strong>${low} 筆
+                </p>
+
+                <p>總計：${findings.length} 筆檢核結果</p>
+            </div>
+        `;
+
+        // 沒有違規資料
+        if (findings.length === 0) {
+            html += `
+                <div class="compliance-summary success">
+                    <strong>✓ 目前版本沒有發現符合規則的違規文字。</strong>
+                </div>
+            `;
+        } else {
+
+            html += '<h3>違規項目詳細資料</h3>';
+
+            // 逐筆顯示違規項目
+            html += findings.map((f, index) => {
+
+                const risk = riskLabels[f.riskLevel] || f.riskLevel || '未知';
+                const field = fieldLabels[f.field] || f.field || '未知欄位';
+
+                // 賣點索引從 0 開始，畫面顯示從 1 開始
+                let location = field;
+
+                if (f.field === 'BULLET') {
+                    location += '第 ' +
+                        (Number(f.bulletIndex) + 1) + ' 點';
+                }
+
+                // 避免不認識的風險值直接成為 CSS class
+                const riskClass = [
+                    'HIGH', 'MEDIUM', 'LOW', 'HINT'
+                ].includes(f.riskLevel)
+                    ? f.riskLevel
+                    : '';
+
+                return `
+                    <div class="managed-finding ${riskClass}">
+
+                        <h4>違規項目 ${index + 1}</h4>
+
+                        <p>
+                            <strong>違規位置：</strong>
+                            ${escapeHtml(location)}
+                        </p>
+
+                        <p>
+                            <strong>風險等級：</strong>
+                            <span class="managed-risk ${riskClass}">
+                                ${escapeHtml(risk)}
+                            </span>
+                        </p>
+
+                        <p>
+                            <strong>命中違規文字：</strong>
+                            <span class="matched-text">
+                                ${escapeHtml(f.matchedText || '-')}
+                            </span>
+                        </p>
+
+                        <p>
+                            <strong>文字起始位置：</strong>
+                            ${escapeHtml(String(f.start ?? 0))}
+                        </p>
+
+                        <p>
+                            <strong>文字結束位置：</strong>
+                            ${escapeHtml(String(f.end ?? 0))}
+                        </p>
+
+                        <p>
+                            <strong>法規依據：</strong>
+                            ${escapeHtml(f.legalBasis || '未提供')}
+                        </p>
+
+                        <p>
+                            <strong>違規原因：</strong>
+                            ${escapeHtml(f.reason || '未提供')}
+                        </p>
+
+                        <p>
+                            <strong>修改建議：</strong>
+                            ${escapeHtml(f.suggestion || '未提供')}
+                        </p>
+
+                    </div>
+                `;
+            }).join('');
+        }
+
+        resultContainer.innerHTML = html;
+
+        // 更新文案清單與狀態
+        await refreshManagedCopies();
+
+    } catch (error) {
+
+        resultContainer.innerHTML = `
+            <div class="compliance-summary danger">
+                <strong>合規檢查失敗</strong>
+                <p>${escapeHtml(error.message)}</p>
+            </div>
+        `;
+
+    } finally {
+        button.disabled = false;
+        button.textContent = '執行系統合規檢查';
+    }
+}
+
+
+//更新清單
+async function refreshManagedCopies() {
+  await loadManagedCopies();
+}
+
+
+//送出審核
+async function submitManagedCopy() {
+  const id = getSelectedCopyId();
+  if (!id) return;
+
+  try {
+      const response = await fetch(`/api/copies/${id}/submit`, {
+          method: 'POST'
+      });
+
+      if (!response.ok) {
+          throw new Error(await getApiError(response));
+      }
+
+      alert('文案已送出審核！');
+
+      await refreshManagedCopies();
+
+  } catch (error) {
+      alert('送出審核失敗：' + error.message);
+  }
+}
+
+//核准或退回文案
+async function reviewManagedCopy(decision) {
+  const id = getSelectedCopyId();
+  if (!id) return;
+
+  const reviewerEmail =
+      document.getElementById('reviewerEmail').value.trim();
+
+  const comment =
+      document.getElementById('reviewComment').value.trim();
+
+  if (!reviewerEmail) {
+      alert('請輸入審核人員 Email！');
+      return;
+  }
+
+  if (decision === 'REJECTED' && !comment) {
+      alert('退回文案時，必須輸入退回原因！');
+      return;
+  }
+
+  try {
+      const response = await fetch(`/api/copies/${id}/review`, {
+          method: 'POST',
+          headers: {
+              'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+              reviewerEmail: reviewerEmail,
+              decision: decision,
+              comment: comment
+          })
+      });
+
+      if (!response.ok) {
+          throw new Error(await getApiError(response));
+      }
+
+      alert(decision === 'APPROVED'
+          ? '文案已核准！'
+          : '文案已退回！');
+
+      await refreshManagedCopies();
+      await loadReviewHistory();
+
+  } catch (error) {
+      alert('審核失敗：' + error.message);
+  }
+}
+
+//查詢審核紀錄
+async function loadReviewHistory() {
+  const id = getSelectedCopyId();
+  if (!id) return;
+
+  const container = document.getElementById('reviewHistory');
+
+  try {
+      const response = await fetch(`/api/copies/${id}/reviews`);
+
+      if (!response.ok) {
+          throw new Error(await getApiError(response));
+      }
+
+      const records = await response.json();
+
+      if (!records.length) {
+          container.textContent = '目前沒有審核紀錄。';
+          return;
+      }
+
+      container.innerHTML = records.map(record => {
+          const reviewer = record.reviewer?.email
+              || record.reviewerEmail
+              || '-';
+
+          return `
+              <div class="preview" style="margin-top:10px;">
+                  <p>審核動作：${escapeHtml(record.action || '-')}</p>
+                  <p>審核人員：${escapeHtml(reviewer)}</p>
+                  <p>審核意見：${escapeHtml(record.comment || '-')}</p>
+              </div>
+          `;
+      }).join('');
+
+  } catch (error) {
+      container.textContent =
+          '查詢審核紀錄失敗：' + error.message;
+  }
+}
+
+//匯出 TXT / CSV
+async function exportManagedCopy(format) {
+  const id = getSelectedCopyId();
+  if (!id) return;
+
+  const copy = managedCopies.find(c => c.id == id);
+
+  if (!copy) {
+      alert('找不到目前選擇的文案，請重新載入清單。');
+      return;
+  }
+
+  if (copy.status !== 'APPROVED') {
+      alert('只有已核准（APPROVED）的文案才能匯出！');
+      return;
+  }
+
+  try {
+      const response = await fetch(
+          `/api/copies/${id}/export/${format}`
+      );
+
+      if (!response.ok) {
+          throw new Error(await getApiError(response));
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `copy-${id}.${format}`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  } catch (error) {
+      alert('匯出失敗：' + error.message);
+  }
+}
+
+// 主畫面分頁切換
+function showTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(panel => {
+    panel.classList.toggle('active', panel.id === 'tab-' + name);
+  });
+  document.querySelectorAll('.tab-button').forEach(button => {
+    button.classList.toggle('active', button.dataset.tab === name);
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+//頁面載入時取得文案清單
+loadManagedCopies();
+
+</script>
+</body>
+</html>

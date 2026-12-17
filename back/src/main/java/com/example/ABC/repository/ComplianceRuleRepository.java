@@ -1,4 +1,3 @@
-
 package com.example.ABC.repository;
 
 import java.util.List;
@@ -11,6 +10,8 @@ public interface ComplianceRuleRepository
         extends JpaRepository<ComplianceRule, Long> {
 
     List<ComplianceRule> findByEnabledTrue();
+
+    List<ComplianceRule> findByEnabledTrueOrderByIdAsc();
 
     List<ComplianceRule> findByEnabledTrueAndRiskLevel(String riskLevel);
 

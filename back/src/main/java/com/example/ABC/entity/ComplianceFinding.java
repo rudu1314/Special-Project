@@ -35,7 +35,19 @@ public class ComplianceFinding {
 
     @Column(name = "matched_text", columnDefinition = "TEXT")
     private String matchedText;
+    
+ // TITLE / BULLET / DESCRIPTION
+    @Column(name = "field", nullable = false, length = 20)
+    private String field;
 
+    // 賣點索引，從 0 開始；非賣點問題為 null
+    @Column(name = "bullet_index")
+    private Integer bulletIndex;
+
+    // 檢核當下的法規依據快照
+    @Column(name = "legal_basis", columnDefinition = "TEXT")
+    private String legalBasis;
+    
     @Column(name = "start_pos")
     private Integer startPos;
 
