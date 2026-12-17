@@ -15,4 +15,9 @@ public interface ComplianceRuleRepository extends JpaRepository<ComplianceRule, 
 
     /** 只取啟用中的規則，依匯入順序（id）排列，與原本 CSV 的順序一致。 */
     List<ComplianceRule> findByEnabledTrueOrderByIdAsc();
+
+    /** 依所選品類載入啟用規則，避免其他品類的詞句誤觸。 */
+    List<ComplianceRule> findByCategory_IdAndEnabledTrueOrderByIdAsc(Long categoryId);
+
+    long countByCategory_IdAndEnabledTrue(Long categoryId);
 }

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener } from '@angular/core';
+import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 type RiskLevel = 'HIGH' | 'MEDIUM' | 'HINT';
@@ -23,9 +23,21 @@ interface CheckResult {
   summary: { high: number; medium: number; hint: number };
   findings: Finding[];
   disclaimer: string;
+  categoryName?: string;
+  lawArticlesUsed?: number;
+  casesUsed?: number;
 }
 
 interface Segment { text: string; risk: RiskLevel | null; }
+interface CategoryOption {
+  id: number;
+  code: string;
+  name: string;
+  readyToCheck: boolean;
+  lawCount: number;
+  articleCount: number;
+  caseCount: number;
+}
 
 @Component({
   selector: 'app-llm',
@@ -34,10 +46,15 @@ interface Segment { text: string; risk: RiskLevel | null; }
   templateUrl: './llm.component.html',
   styleUrl: './llm.component.scss',
 })
-export class LlmComponent {
+export class LlmComponent implements OnInit {
   title = '天然酵素飲';
   bulletsText = '幫助排毒，身體更輕盈\n清爽酸甜，餐後一杯剛剛好';
   description = '每天一杯，有助降血壓，適合忙碌的上班族。';
+  categories: CategoryOption[] = [];
+  selectedCategoryId: number | null = null;
+  loadingCategories = false;
+  classifyingCategory = false;
+  categoryStatus = '';
 
   checking = false;
   result: CheckResult | null = null;
@@ -51,7 +68,7 @@ export class LlmComponent {
   importStatus = '';
   private activeCheckController: AbortController | null = null;
   private checkRequestId = 0;
-  submitted = { title: '', bullets: [] as string[], description: '' };
+  submitted = { title: '', bullets: [] as string[], description: '', categoryId: null as number | null };
 
   readonly fieldLabel: Record<Field, string> = {
     TITLE: '標題', BULLET: '賣點', DESCRIPTION: '描述',
@@ -59,6 +76,69 @@ export class LlmComponent {
   readonly riskLabel: Record<RiskLevel, string> = {
     HIGH: '高風險', MEDIUM: '中風險', HINT: '提示',
   };
+
+  ngOnInit(): void {
+    void this.loadCategories();
+  }
+
+  get selectedCategory(): CategoryOption | undefined {
+    return this.categories.find(category => category.id === this.selectedCategoryId);
+  }
+
+  private async loadCategories(): Promise<void> {
+    this.loadingCategories = true;
+    try {
+      const response = await fetch('/api/v1/categories');
+      const data = await response.json().catch(() => []);
+      if (!response.ok) throw new Error('無法讀取商品類別');
+      this.categories = data as CategoryOption[];
+      const food = this.categories.find(category => category.code === 'FOOD');
+      this.selectedCategoryId = food?.id ?? this.categories[0]?.id ?? null;
+      const selected = this.selectedCategory;
+      if (this.categories.length === 0) this.categoryStatus = '資料庫尚未建立商品類別。';
+      else if (selected && !selected.readyToCheck) {
+        this.categoryStatus = '此類別尚未設定完整法規與規則；選它時不會呼叫 LLM 檢核。';
+      }
+    } catch {
+      this.categoryStatus = '無法載入商品類別，請確認後端已啟動。';
+    } finally {
+      this.loadingCategories = false;
+    }
+  }
+
+  onCategoryChanged(): void {
+    this.categoryStatus = this.selectedCategory?.readyToCheck
+      ? '' : '此類別尚未設定完整法規與規則；按檢核時後端會阻止 LLM 呼叫。';
+    this.markCopyChanged();
+  }
+
+  async classifyCategory(): Promise<void> {
+    if (!this.title.trim()) {
+      this.categoryStatus = '請先在「標題」輸入商品名稱，再點 AI 協助判斷。';
+      return;
+    }
+    this.classifyingCategory = true;
+    this.categoryStatus = 'AI 正在依商品名稱與描述判斷類別…';
+    try {
+      const response = await fetch('/api/v1/categories/classify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productName: this.title, description: this.description }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || `分類失敗（HTTP ${response.status}）`);
+      this.selectedCategoryId = data.categoryId;
+      this.markCopyChanged();
+      const percentage = Math.round((data.confidence || 0) * 100);
+      this.categoryStatus = data.readyToCheck
+        ? `AI 建議「${data.categoryName}」（信心度 ${percentage}%）：${data.reason}`
+        : `AI 建議「${data.categoryName}」（信心度 ${percentage}%），但此類別尚無完整法規資料，檢核不會呼叫 LLM。`;
+    } catch (e) {
+      this.categoryStatus = (e as Error).message;
+    } finally {
+      this.classifyingCategory = false;
+    }
+  }
 
   get bannerClass(): string {
     if (!this.result) return '';
@@ -94,11 +174,12 @@ export class LlmComponent {
     this.markCopyChanged();
   }
 
-  private readCopyInput(): { title: string; bullets: string[]; description: string } {
+  private readCopyInput(): { title: string; bullets: string[]; description: string; categoryId: number | null } {
     return {
       title: this.title,
       bullets: this.bulletsText.split('\n').map(x => x.trim()).filter(Boolean),
       description: this.description,
+      categoryId: this.selectedCategoryId,
     };
   }
 
@@ -112,11 +193,24 @@ export class LlmComponent {
     }
     this.result = null;
     this.error = '';
+    if (this.categoryStatus.startsWith('AI 建議')) {
+      this.categoryStatus = '文案已修改，請確認目前商品類別仍正確；需要重新判斷時再按「AI 協助判斷」。';
+    }
     this.status = '文案已修改，請按「開始檢核」重新檢核。';
   }
 
   async check(): Promise<void> {
     const input = this.readCopyInput();
+    if (!input.categoryId) {
+      this.error = '請先選擇商品類別。';
+      this.result = null;
+      return;
+    }
+    if (!this.selectedCategory?.readyToCheck) {
+      this.error = '此商品類別尚未建立法規與檢核規則，未呼叫 LLM。';
+      this.result = null;
+      return;
+    }
     if (!input.title.trim() && input.bullets.length === 0 && !input.description.trim()) {
       this.status = '請至少輸入標題、賣點或描述其中一項。';
       this.result = null;
@@ -161,6 +255,10 @@ export class LlmComponent {
   /** AI 修改：整篇改寫後自動重檢（POST /api/v1/compliance/rewrite-all）。 */
   async rewriteAll(): Promise<void> {
     const input = this.readCopyInput();
+    if (!input.categoryId || !this.selectedCategory?.readyToCheck) {
+      this.status = '請選擇已完成法規與規則設定的商品類別；本次未呼叫 LLM。';
+      return;
+    }
     if (!input.title.trim() && input.bullets.length === 0 && !input.description.trim()) {
       this.status = '請至少輸入標題、賣點或描述其中一項。';
       return;

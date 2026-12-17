@@ -20,6 +20,8 @@ import com.example.ABC.entity.CategoryRepository;
 import com.example.ABC.entity.ComplianceRule;
 import com.example.ABC.copycompliance.law.LawArticleEntity;
 import com.example.ABC.copycompliance.law.LawArticleRepository;
+import com.example.ABC.copycompliance.law.CategoryLaw;
+import com.example.ABC.copycompliance.law.CategoryLawRepository;
 import com.example.ABC.copycompliance.law.LawEntity;
 import com.example.ABC.copycompliance.law.LawRepository;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -42,29 +44,64 @@ public class ComplianceDataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ComplianceDataSeeder.class);
     private static final String LAW_NAME = "食品安全衛生管理法";
+    private static final String FOOD_LEGAL_SUMMARY = """
+            食品廣告需依文案整體表現判斷是否不實、誇張、易生誤解或涉及醫療效能。
+            本系統以食品安全衛生管理法及已整理的食品廣告準則／Q&A 作為檢核參考；
+            LLM 只能引用本次提供的資料，不得自行編造法條。
+            """;
 
     private final ComplianceRuleRepository ruleRepository;
     private final CategoryRepository categoryRepository;
     private final LawRepository lawRepository;
     private final LawArticleRepository lawArticleRepository;
+    private final CategoryLawRepository categoryLawRepository;
     private final JsonMapper jsonMapper;
 
     public ComplianceDataSeeder(ComplianceRuleRepository ruleRepository,
                                 CategoryRepository categoryRepository,
                                 LawRepository lawRepository,
                                 LawArticleRepository lawArticleRepository,
+                                CategoryLawRepository categoryLawRepository,
                                 JsonMapper jsonMapper) {
         this.ruleRepository = ruleRepository;
         this.categoryRepository = categoryRepository;
         this.lawRepository = lawRepository;
         this.lawArticleRepository = lawArticleRepository;
+        this.categoryLawRepository = categoryLawRepository;
         this.jsonMapper = jsonMapper;
     }
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
+        seedCategories();
         seedRules();
         seedLaw();
+        seedCategoryLaw();
+    }
+
+    /** 新增可擴充的生活百貨品類；尚無法規的品類會顯示未就緒，不會被送去檢核。 */
+    private void seedCategories() {
+        seedCategory("FOOD", "食品", FOOD_LEGAL_SUMMARY);
+        seedCategory("CLEANING", "清潔用品", null);
+        seedCategory("HOUSEHOLD", "生活用品", null);
+        seedCategory("COSMETIC", "化妝保養品", null);
+        seedCategory("ELECTRICAL", "家電用品", null);
+        seedCategory("OTHER", "其他商品", null);
+    }
+
+    private void seedCategory(String code, String name, String legalSummary) {
+        Category category = categoryRepository.findByCode(code).orElseGet(() -> {
+            Category created = new Category();
+            created.setCode(code);
+            created.setName(name);
+            created.setEnabled(true);
+            return created;
+        });
+        if ((category.getLegalSummary() == null || category.getLegalSummary().isBlank())
+                && legalSummary != null) {
+            category.setLegalSummary(legalSummary);
+        }
+        categoryRepository.save(category);
     }
 
     private void seedRules() throws Exception {
@@ -146,6 +183,15 @@ public class ComplianceDataSeeder implements ApplicationRunner {
         }
         lawArticleRepository.saveAll(articles);
         log.info("《{}》自動匯入完成：{} 筆（章 + 條）", LAW_NAME, articles.size());
+    }
+
+    private void seedCategoryLaw() {
+        Category food = categoryRepository.findByCode("FOOD").orElseThrow();
+        LawEntity law = lawRepository.findByLawName(LAW_NAME).orElseThrow();
+        if (!categoryLawRepository.existsByCategory_IdAndLaw_Id(food.getId(), law.getId())) {
+            categoryLawRepository.save(new CategoryLaw(food, law));
+            log.info("已將《{}》關聯至食品品類", LAW_NAME);
+        }
     }
 
     private static List<String> parseCsvLine(String line) {

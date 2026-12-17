@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,25 +36,31 @@ public class ComplianceRuleChecker {
         }
     }
 
-    private final Supplier<List<Rule>> ruleSource;
+    private final Function<Long, List<Rule>> ruleSource;
 
     @Autowired
     public ComplianceRuleChecker(ComplianceRuleRepository repository) {
-        this.ruleSource = () -> repository.findByEnabledTrueOrderByIdAsc().stream()
-                .map(e -> new Rule(e.getRuleCode(), e.getMatchType(), e.getPattern(),
-                        e.getRiskLevel(), e.getLegalBasis(), e.getReason(),
-                        e.getSuggestion() == null ? "" : e.getSuggestion()))
-                .toList();
+        this.ruleSource = categoryId -> (categoryId == null
+                ? repository.findByEnabledTrueOrderByIdAsc()
+                : repository.findByCategory_IdAndEnabledTrueOrderByIdAsc(categoryId)).stream()
+                        .map(e -> new Rule(e.getRuleCode(), e.getMatchType(), e.getPattern(),
+                                e.getRiskLevel(), e.getLegalBasis(), e.getReason(),
+                                e.getSuggestion() == null ? "" : e.getSuggestion()))
+                        .toList();
     }
 
     /** 單元測試用：直接給規則清單，不連資料庫。 */
     ComplianceRuleChecker(List<Rule> rules) {
         List<Rule> copy = List.copyOf(rules);
-        this.ruleSource = () -> copy;
+        this.ruleSource = ignored -> copy;
     }
 
     private List<Rule> loadRules() {
-        List<Rule> rules = ruleSource.get();
+        return loadRules(null);
+    }
+
+    private List<Rule> loadRules(Long categoryId) {
+        List<Rule> rules = ruleSource.apply(categoryId);
         if (rules.isEmpty()) {
             // 規則沒匯入就不能檢核，寧可明確報錯，也不要全部放行假裝沒問題。
             throw new IllegalStateException(
@@ -63,14 +70,24 @@ public class ComplianceRuleChecker {
     }
 
     public List<String> semanticRules() {
-        return loadRules().stream()
+        return semanticRules(null);
+    }
+
+    /** 只帶入所選品類的語意規則，並限制數量以控制 LLM 輸入長度。 */
+    public List<String> semanticRules(Long categoryId) {
+        return loadRules(categoryId).stream()
                 .filter(r -> "SEMANTIC".equals(r.matchType()))
                 .map(r -> r.pattern() + "（" + r.legalBasis() + "，列 " + r.riskLevel() + "）")
+                .limit(15)
                 .toList();
     }
 
     public List<ComplianceFinding> check(CopyText copy) {
-        List<Rule> rules = loadRules();
+        return check(copy, null);
+    }
+
+    public List<ComplianceFinding> check(CopyText copy, Long categoryId) {
+        List<Rule> rules = loadRules(categoryId);
         List<ComplianceFinding> findings = new ArrayList<>();
         List<Span> allowSpans = new ArrayList<>();
         checkField(rules, ComplianceField.TITLE, null, copy.title(), findings, allowSpans);

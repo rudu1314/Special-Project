@@ -10,6 +10,11 @@
   label { display: block; font-weight: bold; margin: 16px 0 6px; }
   input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; }
   textarea { min-height: 72px; }
+  .category-row { display: flex; gap: 8px; align-items: stretch; }
+  .category-row select { flex: 1; min-width: 0; padding: 8px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; }
+  .category-row button { margin: 0; padding: 8px 14px; background: #e8efff; color: #174a9c; }
+  .category-note, .category-status { display: block; margin-top: 6px; color: #667085; font-size: 13px; }
+  .category-status { color: #8a5a00; }
   button { margin-top: 18px; padding: 10px 28px; font-size: 16px; border: 0; border-radius: 6px; background: #1565c0; color: #fff; cursor: pointer; }
   button:disabled { background: #90a4ae; cursor: wait; }
   button.secondary { background: #eceff1; color: #333; margin-left: 8px; }
@@ -61,6 +66,14 @@
 
 <label for="title">標題</label>
 <input id="title" value="天然酵素飲" oninput="markCopyChanged()">
+
+<label for="category">商品類別</label>
+<div class="category-row">
+  <select id="category" onchange="onCategoryChanged()"><option value="">讀取類別中…</option></select>
+  <button id="classifyCategoryBtn" type="button" onclick="classifyCategory()">AI 協助判斷</button>
+</div>
+<small class="category-note">AI 分類只會在點擊「AI 協助判斷」時呼叫；使用上方標題與描述判斷。</small>
+<div id="categoryStatus" class="category-status" role="status"></div>
 
 <label for="bullets">賣點（一行一點）</label>
 <textarea id="bullets" oninput="markCopyChanged()">幫助排毒，身體更輕盈
@@ -146,13 +159,74 @@ let activeCheckController = null;
 let checkRequestId = 0;
 let selectedImportFile = null;
 let isImporting = false;
+let categories = [];
 
 function readCopyInput() {
   return {
     title: document.getElementById('title').value,
     bullets: document.getElementById('bullets').value.split('\n').map(s => s.trim()).filter(Boolean),
-    description: document.getElementById('description').value
+    description: document.getElementById('description').value,
+    categoryId: Number(document.getElementById('category').value) || null
   };
+}
+
+function selectedCategory() {
+  const id = Number(document.getElementById('category').value);
+  return categories.find(category => category.id === id);
+}
+
+async function loadCategories() {
+  const select = document.getElementById('category');
+  const status = document.getElementById('categoryStatus');
+  try {
+    const response = await fetch('/api/v1/categories');
+    categories = await response.json();
+    if (!response.ok) throw new Error('無法讀取商品類別');
+    select.innerHTML = '<option value="">請選擇商品類別</option>' + categories.map(category =>
+      '<option value="' + category.id + '">' + escapeHtml(category.name)
+        + (category.readyToCheck ? '' : '（法規資料尚未建置）') + '</option>').join('');
+    const food = categories.find(category => category.code === 'FOOD');
+    if (food) select.value = String(food.id);
+    onCategoryChanged();
+  } catch (error) {
+    select.innerHTML = '<option value="">無法載入類別</option>';
+    status.textContent = '無法載入商品類別，請確認後端已啟動。';
+  }
+}
+
+function onCategoryChanged() {
+  const category = selectedCategory();
+  document.getElementById('categoryStatus').textContent = category && !category.readyToCheck
+    ? '此類別尚未設定完整法規與規則；檢核時後端會阻止 LLM 呼叫。' : '';
+  markCopyChanged();
+}
+
+async function classifyCategory() {
+  const button = document.getElementById('classifyCategoryBtn');
+  const status = document.getElementById('categoryStatus');
+  const productName = document.getElementById('title').value.trim();
+  if (!productName) { status.textContent = '請先在標題輸入商品名稱。'; return; }
+  button.disabled = true;
+  button.textContent = 'AI 判斷中…';
+  status.textContent = 'AI 正在依商品名稱與描述判斷類別…';
+  try {
+    const response = await fetch('/api/v1/categories/classify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productName, description: document.getElementById('description').value })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || 'AI 分類失敗');
+    document.getElementById('category').value = String(data.categoryId);
+    markCopyChanged();
+    status.textContent = data.readyToCheck
+      ? 'AI 建議「' + data.categoryName + '」（信心度 ' + Math.round(data.confidence * 100) + '%）：' + data.reason
+      : 'AI 建議「' + data.categoryName + '」，但此類別尚無完整法規資料，檢核不會呼叫 LLM。';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'AI 協助判斷';
+  }
 }
 
 function markCopyChanged() {
@@ -165,6 +239,10 @@ function markCopyChanged() {
     document.getElementById('checkBtn').textContent = '開始檢核';
   }
   document.getElementById('result').innerHTML = '';
+  const categoryStatus = document.getElementById('categoryStatus');
+  if (categoryStatus.textContent.startsWith('AI 建議')) {
+    categoryStatus.textContent = '文案已修改，請確認商品類別仍正確；需要重新判斷時再按「AI 協助判斷」。';
+  }
   status.textContent = '文案已修改，請按「開始檢核」重新檢核。';
 }
 
@@ -173,6 +251,16 @@ async function check() {
   const result = document.getElementById('result');
   const status = document.getElementById('autoCheckStatus');
   const input = readCopyInput();
+  if (!input.categoryId) {
+    status.textContent = '請先選擇商品類別。';
+    result.innerHTML = '';
+    return;
+  }
+  if (!selectedCategory()?.readyToCheck) {
+    status.textContent = '此商品類別尚未建立法規與檢核規則，未呼叫 LLM。';
+    result.innerHTML = '';
+    return;
+  }
   if (!input.title.trim() && input.bullets.length === 0 && !input.description.trim()) {
     status.textContent = '請至少輸入標題、賣點或描述其中一項。';
     result.innerHTML = '';
@@ -350,6 +438,10 @@ async function rewriteAll() {
   const button = document.getElementById('rewriteAllBtn');
   const status = document.getElementById('autoCheckStatus');
   const input = readCopyInput();
+  if (!input.categoryId || !selectedCategory()?.readyToCheck) {
+    status.textContent = '請選擇已完成法規與規則設定的商品類別；本次未呼叫 LLM。';
+    return;
+  }
   if (!input.title.trim() && input.bullets.length === 0 && !input.description.trim()) {
     status.textContent = '請至少輸入標題、賣點或描述其中一項。';
     return;
@@ -407,6 +499,9 @@ async function rewriteAll() {
 
 function render(data, input) {
   const s = data.summary;
+  const contextInfo = data.categoryName
+    ? '<p class="disclaimer">商品類別：' + escapeHtml(data.categoryName) + '；本次取用資料庫法條 '
+      + Number(data.lawArticlesUsed || 0) + ' 筆、已審核案例 ' + Number(data.casesUsed || 0) + ' 筆。</p>' : '';
   let banner;
   if (!data.hasIssues) {
     banner = '<div class="banner ok">✓ 未發現問題，可以送審</div>';
@@ -440,8 +535,10 @@ function render(data, input) {
     + '</div>').join('');
 
   document.getElementById('result').innerHTML =
-    banner + preview + cards + '<p class="disclaimer">' + escapeHtml(data.disclaimer) + '</p>';
+    contextInfo + banner + preview + cards + '<p class="disclaimer">' + escapeHtml(data.disclaimer) + '</p>';
 }
+
+loadCategories();
 </script>
 </body>
 </html>

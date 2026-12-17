@@ -10,7 +10,7 @@
   <header class="hero">
     <p class="eyebrow">法規檢核</p>
     <h1>文案<span class="grad">法規檢核</span></h1>
-    <p class="subtitle">輸入商品文案，立即標出可能違反食安法的詞句、風險等級與修改建議，上架前先把風險擋下來。</p>
+    <p class="subtitle">選擇商品類別並輸入文案，按下檢核後查看相關法規風險、等級與修改建議。</p>
     <div class="legend" aria-label="風險等級圖例">
       <span><i class="dot-high"></i>高風險 · 不可送審</span>
       <span><i class="dot-med"></i>中風險 · 建議修正</span>
@@ -25,6 +25,21 @@
 
       <label for="title">標題 <span class="count">{{ title.length }} 字</span></label>
       <input id="title" [(ngModel)]="title" name="title" (ngModelChange)="markCopyChanged()" placeholder="例如：天然酵素飲" autocomplete="off">
+
+      <label for="category">商品類別</label>
+      <div class="category-row">
+        <select id="category" name="category" [(ngModel)]="selectedCategoryId"
+                (ngModelChange)="onCategoryChanged()" [disabled]="loadingCategories || categories.length === 0">
+          <option [ngValue]="null" disabled>{{ loadingCategories ? '讀取類別中…' : '請選擇商品類別' }}</option>
+          <option *ngFor="let category of categories" [ngValue]="category.id">
+            {{ category.name }}{{ category.readyToCheck ? '' : '（法規資料尚未建置）' }}
+          </option>
+        </select>
+        <button class="classify-category" type="button" [disabled]="classifyingCategory || loadingCategories || checking || rewriting"
+                (click)="classifyCategory()">{{ classifyingCategory ? 'AI 判斷中…' : 'AI 協助判斷' }}</button>
+      </div>
+      <small class="category-note">AI 分類只會在點擊「AI 協助判斷」時呼叫；目前使用上方標題與描述作判斷。</small>
+      <p class="category-status" role="status" *ngIf="categoryStatus">{{ categoryStatus }}</p>
 
       <label for="bullets">賣點 <small>一行一點</small> <span class="count">{{ bulletsText.length }} 字</span></label>
       <textarea id="bullets" rows="4" [(ngModel)]="bulletsText" name="bullets" (ngModelChange)="markCopyChanged()" placeholder="清爽酸甜，餐後一杯剛剛好"></textarea>
@@ -42,7 +57,9 @@
     </form>
 
     <section class="card result-card" aria-live="polite">
-      <div class="card-head"><h2>檢核結果</h2><span class="head-note" *ngIf="result">共 {{ result.findings.length }} 筆發現</span></div>
+      <div class="card-head"><h2>檢核結果</h2><span class="head-note" *ngIf="result">
+        共 {{ result.findings.length }} 筆發現<span *ngIf="result.categoryName"> · {{ result.categoryName }} · 法條 {{ result.lawArticlesUsed || 0 }} 筆 · 案例 {{ result.casesUsed || 0 }} 筆</span>
+      </span></div>
       <div *ngIf="checking" class="skeleton"><div></div><div></div><div></div></div>
       <div *ngIf="!checking && !result && !error" class="empty">
         <div class="empty-icon">✓</div>
