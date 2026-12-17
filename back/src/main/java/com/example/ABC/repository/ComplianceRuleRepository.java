@@ -16,4 +16,10 @@ public interface ComplianceRuleRepository
     List<ComplianceRule> findByEnabledTrueAndRiskLevel(String riskLevel);
 
     List<ComplianceRule> findByEnabledTrueAndCategoryId(Long categoryId);
+   
+
+    /** 依所選品類載入啟用規則，避免其他品類的詞句誤觸。 */
+    List<ComplianceRule> findByCategory_IdAndEnabledTrueOrderByIdAsc(Long categoryId);
+
+    long countByCategory_IdAndEnabledTrue(Long categoryId);
 }

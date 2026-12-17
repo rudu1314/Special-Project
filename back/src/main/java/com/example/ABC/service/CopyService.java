@@ -237,15 +237,14 @@ public class CopyService {
                 finding.setRule(rule);
                 finding.setDetector("RULE");
 
-                finding.setField(field.name());
-                finding.setBulletIndex(bulletIndex);
+                
 
                 finding.setMatchedText(matcher.group());
                 finding.setStartPos(matcher.start());
                 finding.setEndPos(matcher.end());
 
                 finding.setRiskLevel(rule.getRiskLevel());
-                finding.setLegalBasis(rule.getLegalBasis());
+              
                 finding.setReason(rule.getReason());
                 finding.setSuggestion(rule.getSuggestion());
                 finding.setResolved(false);
@@ -343,13 +342,10 @@ public class CopyService {
         List<CopyCheckResponse.FindingResponse> results =
                 findings.stream()
                         .map(f -> new CopyCheckResponse.FindingResponse(
-                                f.getField(),
-                                f.getBulletIndex(),
                                 f.getMatchedText(),
                                 f.getStartPos() == null ? 0 : f.getStartPos(),
                                 f.getEndPos() == null ? 0 : f.getEndPos(),
                                 f.getRiskLevel(),
-                                f.getLegalBasis(),
                                 f.getReason(),
                                 f.getSuggestion()
                         ))

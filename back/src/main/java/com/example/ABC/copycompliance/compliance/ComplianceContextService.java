@@ -20,8 +20,9 @@ import com.example.ABC.copycompliance.law.LawArticleRepository;
 import com.example.ABC.copycompliance.law.LawRepository;
 import com.example.ABC.copycompliance.law.LawEntity;
 import com.example.ABC.entity.Category;
-import com.example.ABC.entity.CategoryRepository;
-import com.example.ABC.copycompliance.compliance.ComplianceRuleRepository;
+import com.example.ABC.repository.CategoryRepository;
+import com.example.ABC.repository.ComplianceRuleRepository;
+
 
 /** 依品類挑出少量法規條文和已審核案例，避免把整部法規送進 LLM。 */
 @Service

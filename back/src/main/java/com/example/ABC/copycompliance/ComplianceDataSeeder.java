@@ -14,10 +14,12 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
-import com.example.ABC.copycompliance.compliance.ComplianceRuleRepository;
+
 import com.example.ABC.entity.Category;
-import com.example.ABC.entity.CategoryRepository;
+
 import com.example.ABC.entity.ComplianceRule;
+import com.example.ABC.repository.CategoryRepository;
+import com.example.ABC.repository.ComplianceRuleRepository;
 import com.example.ABC.copycompliance.law.LawArticleEntity;
 import com.example.ABC.copycompliance.law.LawArticleRepository;
 import com.example.ABC.copycompliance.law.CategoryLaw;

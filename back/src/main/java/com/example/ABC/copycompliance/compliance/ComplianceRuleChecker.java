@@ -10,6 +10,8 @@ import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import com.example.ABC.repository.ComplianceRuleRepository;
 /**
  * FR-04 關鍵字／正則規則比對層。
  *
