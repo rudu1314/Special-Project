@@ -9,10 +9,11 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.ABC.copywriting.Dto.CopyTemplateResponse;
 import com.example.ABC.copywriting.Dto.CreateCopyTemplateRequest;
 import com.example.ABC.copywriting.Dto.UpdateCopyTemplateRequest;
-import com.example.ABC.copywriting.Repository.CategoryRepository;
+
 import com.example.ABC.copywriting.Repository.CopyTemplateRepository;
 import com.example.ABC.entity.Category;
 import com.example.ABC.entity.CopyTemplate;
+import com.example.ABC.repository.CategoryRepository;
 
 
 

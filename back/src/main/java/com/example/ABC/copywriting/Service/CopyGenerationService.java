@@ -7,10 +7,12 @@ import org.springframework.stereotype.Service;
 import com.example.ABC.copywriting.Dto.GenerateCopyRequest;
 import com.example.ABC.copywriting.Dto.GeneratedCopyResponse;
 import com.example.ABC.copywriting.Prompt.CopyPromptBuilder;
-import com.example.ABC.copywriting.Repository.CopyRepository;
+import com.example.ABC.repository.CopyRepository;
+import com.example.ABC.repository.CopyVersionRepository;
+import com.example.ABC.repository.ProductRepository;
 import com.example.ABC.copywriting.Repository.CopyTemplateRepository;
-import com.example.ABC.copywriting.Repository.CopyVersionRepository;
-import com.example.ABC.copywriting.Repository.ProductRepository;
+
+
 import com.example.ABC.entity.Copy;
 import com.example.ABC.entity.CopyVersion;
 import com.example.ABC.entity.Product;

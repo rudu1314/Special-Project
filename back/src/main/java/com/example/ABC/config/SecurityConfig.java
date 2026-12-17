@@ -13,8 +13,11 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
         		.csrf(csrf -> csrf.ignoringRequestMatchers(
-        		        "/api/v1/compliance/**",
-        		        "/api/copies/**"
+        				  "/api/v1/compliance/**",
+                          "/api/copies/**",
+                          "/copies/**",
+                          "/categories/**",
+                          "/templates/**"
         		))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)

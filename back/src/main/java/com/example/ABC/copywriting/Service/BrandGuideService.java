@@ -6,8 +6,9 @@ import org.springframework.stereotype.Service;
 
 import com.example.ABC.copywriting.Dto.CategoryBrandGuideResponse;
 import com.example.ABC.copywriting.Dto.UpdateCategoryBrandGuideRequest;
-import com.example.ABC.copywriting.Repository.CategoryRepository;
+
 import com.example.ABC.entity.Category;
+import com.example.ABC.repository.CategoryRepository;
 
 import jakarta.transaction.Transactional;
 
