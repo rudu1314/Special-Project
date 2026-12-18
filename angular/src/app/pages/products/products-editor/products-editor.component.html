@@ -1,0 +1,139 @@
+<main class="products-page">
+  <header class="page-header">
+    <div>
+      <h1>新增商品</h1>
+      <p>標 * 的欄位必填。賣點寫得越具體，生成的文案越貼近商品。</p>
+    </div>
+
+    <div style="margin-left: auto;">
+      <button class="edit-button" type="button" routerLink="/products">
+        <span aria-hidden="true">←</span>
+        回商品
+      </button>
+    </div>
+  </header>
+
+  <section class="basic-info">
+    <h2>基本資料</h2>
+
+    <form class="product-form">
+      <div class="form-row">
+        <label class="field field-select">
+          <span class="field-label">品類 <b>*</b></span>
+          <select required>
+            <option value="" selected disabled>品類</option>
+            <option value="food">食品</option>
+            <option value="beauty">美妝</option>
+            <option value="household">居家用品</option>
+          </select>
+        </label>
+
+        <label class="field field-select">
+          <select required aria-label="目標通路">
+            <option value="" selected disabled>目標通路 *</option>
+            <option value="ecommerce">電商</option>
+            <option value="retail">實體通路</option>
+          </select>
+          <small>選項來自這個品類啟用中的文案模板</small>
+        </label>
+      </div>
+
+      <div class="field-group">
+        <input id="product-name" type="text" maxlength="100" required placeholder=" " />
+        <label for="product-name">品名 <b>*</b></label>
+        <span class="character-count">0 / 100</span>
+      </div>
+
+      <div class="form-row">
+        <div class="field-group">
+          <input id="product-spec" type="text" placeholder=" " />
+          <label for="product-spec">規格（容量、重量）</label>
+          <small>例如：600ml、12 包入</small>
+        </div>
+
+        <div class="field-group">
+          <input id="product-origin" type="text" placeholder=" " />
+          <label for="product-origin">產地</label>
+        </div>
+      </div>
+
+      <div class="field-group textarea-group">
+        <textarea id="product-ingredients" rows="4" placeholder=" "></textarea>
+        <label for="product-ingredients">成分</label>
+      </div>
+    </form>
+  </section>
+
+  <section class="basic-info selling-points-section">
+    <div class="selling-points-heading">
+      <h2>賣點</h2>
+      <span>
+        1～{{ maxSellingPoints }} 點，每點 {{ maxSellingPointLength }} 字內
+        （已填 {{ filledSellingPointCount }} / {{ sellingPoints.length }} 點）
+      </span>
+    </div>
+
+    <div class="selling-points-list">
+      @for (point of sellingPoints; track $index; let i = $index) {
+      <div class="selling-point-row">
+        <span class="selling-point-number">{{ i + 1 }}</span>
+
+        <div class="field-group selling-point-field">
+          <input [id]="'selling-point-' + i" type="text" [maxLength]="maxSellingPointLength" [value]="point"
+            placeholder=" " (input)="updateSellingPoint(i, $any($event.target).value)" />
+          <label [for]="'selling-point-' + i">
+            賣點 {{ i + 1 }} <b>*</b>
+          </label>
+          <span class="character-count">
+            {{ point.length }} / {{ maxSellingPointLength }}
+          </span>
+        </div>
+
+        <button class="remove-selling-point" type="button" [attr.aria-label]="'刪除賣點 ' + (i + 1)"
+          [disabled]="sellingPoints.length <= 1" (click)="removeSellingPoint(i)">
+          <span aria-hidden="true">🗑</span>
+        </button>
+      </div>
+      }
+    </div>
+
+    <button class="add-selling-point" type="button" [disabled]="sellingPoints.length >= maxSellingPoints"
+      (click)="addSellingPoint()">
+      <span aria-hidden="true">＋</span>
+      新增賣點
+    </button>
+  </section>
+
+  <div style="display: flex;">
+    <div>
+      <button class="edit-button" type="button" (click)="saveProduct()">
+        儲存
+      </button>
+    </div>
+    <div>
+      <button class="edit-button" type="button" routerLink="/products">
+        取消
+      </button>
+    </div>
+  </div>
+
+  @if (saved) {
+  <section class="save-success" role="status">
+    <span class="success-icon" aria-hidden="true">✓</span>
+    <div>
+      <strong>商品「台南青仁黑豆茶」已儲存</strong>
+      <p>下一步：替這個商品建立文案。</p>
+      <button class="create-copy-button" type="button" routerLink="/copies-import">
+        ✨ 用模板生成文案
+      </button>
+    </div>
+  </section>
+  }
+
+  @if (showToast) {
+  <div class="save-toast" role="status">
+    <span>商品已儲存</span>
+    <button type="button" (click)="closeToast()">關閉</button>
+  </div>
+  }
+</main>

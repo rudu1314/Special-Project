@@ -1,0 +1,146 @@
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  color: #303744;
+  font-family: Arial, "Noto Sans TC", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.review-page {
+  width: 100%;
+  min-width: 0;
+  color: #172b45;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+
+  h1 {
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.4;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 3px 0 0;
+    color: #68768b;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+}
+
+.item-count {
+  padding-top: 8px;
+  color: #454b57;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.table-card {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(35 54 91 / 12%);
+}
+
+.table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.review-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+
+  th,
+  td {
+    padding: 12px 20px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  th {
+    height: 58px;
+    border-bottom: 1px solid #bfc4cc;
+    color: #303744;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  td {
+    height: 62px;
+    color: #3c4b5f;
+    font-size: 18px;
+  }
+
+  th:nth-child(1) { width: 29%; }
+  th:nth-child(2) { width: 19%; }
+  th:nth-child(3) { width: 33%; }
+  th:nth-child(4) { width: 19%; }
+}
+
+.product-link {
+  color: #8042c9;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  &:hover {
+    color: #6428a8;
+  }
+}
+
+button {
+  border: 0;
+  background: transparent;
+  font: inherit;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  min-height: 52px;
+  padding: 0 20px;
+  background: #f8faff;
+  color: #454b57;
+  font-size: 16px;
+
+  button {
+    padding: 0 2px;
+    color: #9aa1ad;
+    font-size: 24px;
+    line-height: 1;
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+}
+
+@media (max-width: 700px) {
+
+  .review-table {
+    min-width: 650px;
+    table-layout: auto;
+  }
+
+  .table-scroll { overflow-x: auto; }
+}

@@ -1,0 +1,50 @@
+<section class="category-page">
+  <header class="page-header">
+    <div>
+      <h1>品類維護</h1>
+      <p>新增品類後，商品表單的品類選單會立刻出現，不需要改程式。</p>
+    </div>
+    <button class="button button-primary" type="button" (click)="openNewCategory()">
+      <span aria-hidden="true">＋</span> 新增品類
+    </button>
+  </header>
+
+  <div class="table-card">
+    <div class="table-scroll">
+      <table class="category-table">
+        <thead>
+          <tr><th>品類</th><th>法規摘要</th><th>狀態</th><th aria-label="操作"></th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let category of categories">
+            <td class="category-name">
+              <strong>{{ category.name }}</strong>
+              <span class="category-code">{{ category.code }}</span>
+            </td>
+            <td class="summary">{{ category.summary }}</td>
+            <td><span class="status-badge" [class.status-disabled]="!category.enabled"><span class="check-icon">{{ category.enabled ? '✓' : '–' }}</span>{{ category.enabled ? '啟用' : '停用' }}</span></td>
+            <td class="row-actions"><button type="button" (click)="editCategory(category)"><span aria-hidden="true">✎</span> 編輯</button></td>
+          </tr>
+          <tr *ngIf="categories.length === 0"><td colspan="4" class="empty-state">目前尚未建立品類</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" *ngIf="showEditor" (click)="showEditor = false">
+    <section class="editor-modal" role="dialog" aria-modal="true" [attr.aria-label]="editingCode ? '編輯品類' : '新增品類'" (click)="$event.stopPropagation()">
+      <header>
+        <h2>{{ editingCode ? '編輯品類' : '新增品類' }}</h2>
+        <button class="close-button" type="button" aria-label="關閉" (click)="showEditor = false">×</button>
+      </header>
+      <label>品類名稱<input [(ngModel)]="draft.name" placeholder="例如：食品"></label>
+      <label>品類代碼<input [(ngModel)]="draft.code" placeholder="例如：FOOD"></label>
+      <label>法規摘要<textarea [(ngModel)]="draft.summary" rows="5" placeholder="輸入此品類適用的法規說明"></textarea></label>
+      <label class="enabled-toggle"><input type="checkbox" [(ngModel)]="draft.enabled"> 啟用品類</label>
+      <footer>
+        <button class="button button-outline" type="button" (click)="showEditor = false">取消</button>
+        <button class="button button-primary" type="button" [disabled]="!draft.name.trim() || !draft.code.trim() || !draft.summary.trim()" (click)="saveCategory()">儲存</button>
+      </footer>
+    </section>
+  </div>
+</section>

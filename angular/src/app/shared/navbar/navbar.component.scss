@@ -1,0 +1,58 @@
+.site-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  min-height: 68px;
+  padding-inline: clamp(16px, 4vw, 48px);
+  background: #312e81;
+  color: #fff;
+  box-shadow: 0 3px 14px rgb(15 23 42 / 16%);
+}
+
+.site-navbar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-navbar__brand mat-icon {
+  color: #c7d2fe;
+}
+
+.site-navbar__links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.site-navbar__links button {
+  border-radius: 8px;
+}
+
+.site-navbar__welcome {
+  margin-inline: 8px;
+  color: #e0e7ff;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .site-navbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    padding-block: 12px;
+  }
+
+  .site-navbar__links {
+    width: 100%;
+    margin-left: 0;
+    overflow-x: auto;
+  }
+}
