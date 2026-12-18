@@ -30,24 +30,22 @@ public interface ComplianceRuleRepository
     List<ComplianceRule> findByCategory_IdAndEnabledTrueOrderByIdAsc(Long categoryId);
 
     long countByCategory_IdAndEnabledTrue(Long categoryId);
+    
+ // 檢查 RuleCode 是否已存在或是有衝突用
+ 	boolean existsByRuleCode(String ruleCode);
+ 	boolean existsByRuleCodeAndIdNot(String ruleCode, Long id);
+ 	
+ 	// Select
+ 	Optional<ComplianceRule> findByRuleCode(String ruleCode);
+ 	
+ 	// Select by cateoryId and enabled
+ 	@Query("SELECT r FROM ComplianceRule r WHERE"
+ 			+ "(:categoryId IS NULL OR r.category.id = :categoryId) AND"
+ 			+ "(:enabled IS NULL OR r.enabled = :enabled)")
+ 	List<ComplianceRule> findByFilter(
+ 			@Param("categoryId") Long categoryId,
+ 			@Param("enabled") Boolean enabled);
 }
 
 
-public interface ComplianceRuleRepository extends JpaRepository<ComplianceRule, Long>{
-	
-	// 檢查 RuleCode 是否已存在或是有衝突用
-	boolean existsByRuleCode(String ruleCode);
-	boolean existsByRuleCodeAndIdNot(String ruleCode, Long id);
-	
-	// Select
-	Optional<ComplianceRule> findByRuleCode(String ruleCode);
-	
-	// Select by cateoryId and enabled
-	@Query("SELECT r FROM ComplianceRule r WHERE"
-			+ "(:categoryId IS NULL OR r.category.id = :categoryId) AND"
-			+ "(:enabled IS NULL OR r.enabled = :enabled)")
-	List<ComplianceRule> findByFilter(
-			@Param("categoryId") Long categoryId,
-			@Param("enabled") Boolean enabled);
-	
-}
+

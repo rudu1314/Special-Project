@@ -29,9 +29,12 @@ public class SecurityConfig {
                 			    "/error",
                 			    "/api/v1/compliance/**",
                 			    "/api/copies",
-                			    "/api/copies/**"
+                			    "/api/copies/**",
+                			    "/api/v1/**"
                 			).permitAll()
                         .anyRequest().authenticated())
                 .build();
     }
 }
+
+
