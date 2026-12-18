@@ -26,6 +26,9 @@ public class User {
 
     @Column(nullable = false, length = 255)
     private String email;
+    
+    @Column(nullable = false)
+	private String password; // BCrypt 加密儲存（待實作加密）
 
     // BUYER / REVIEWER / ADMIN
     @Column(nullable = false, length = 20)
