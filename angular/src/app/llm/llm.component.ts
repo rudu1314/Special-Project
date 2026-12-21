@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener } from '@angular/core';
+import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 type RiskLevel = 'HIGH' | 'MEDIUM' | 'HINT';
@@ -23,9 +23,24 @@ interface CheckResult {
   summary: { high: number; medium: number; hint: number };
   findings: Finding[];
   disclaimer: string;
+  categoryName?: string;
+  lawArticlesUsed?: number;
+  casesUsed?: number;
 }
 
-interface Segment { text: string; risk: RiskLevel | null; }
+interface Segment {
+  text: string;
+  risk: RiskLevel | null;
+}
+interface CategoryOption {
+  id: number;
+  code: string;
+  name: string;
+  readyToCheck: boolean;
+  lawCount: number;
+  articleCount: number;
+  caseCount: number;
+}
 
 @Component({
   selector: 'app-llm',
@@ -34,10 +49,15 @@ interface Segment { text: string; risk: RiskLevel | null; }
   templateUrl: './llm.component.html',
   styleUrl: './llm.component.scss',
 })
-export class LlmComponent {
+export class LlmComponent implements OnInit {
   title = '天然酵素飲';
   bulletsText = '幫助排毒，身體更輕盈\n清爽酸甜，餐後一杯剛剛好';
   description = '每天一杯，有助降血壓，適合忙碌的上班族。';
+  categories: CategoryOption[] = [];
+  selectedCategoryId: number | null = null;
+  loadingCategories = false;
+  classifyingCategory = false;
+  categoryStatus = '';
 
   checking = false;
   result: CheckResult | null = null;
@@ -51,14 +71,95 @@ export class LlmComponent {
   importStatus = '';
   private activeCheckController: AbortController | null = null;
   private checkRequestId = 0;
-  submitted = { title: '', bullets: [] as string[], description: '' };
+  submitted = {
+    title: '',
+    bullets: [] as string[],
+    description: '',
+    categoryId: null as number | null,
+  };
 
   readonly fieldLabel: Record<Field, string> = {
-    TITLE: '標題', BULLET: '賣點', DESCRIPTION: '描述',
+    TITLE: '標題',
+    BULLET: '賣點',
+    DESCRIPTION: '描述',
   };
   readonly riskLabel: Record<RiskLevel, string> = {
-    HIGH: '高風險', MEDIUM: '中風險', HINT: '提示',
+    HIGH: '高風險',
+    MEDIUM: '中風險',
+    HINT: '提示',
   };
+
+  ngOnInit(): void {
+    void this.loadCategories();
+  }
+
+  get selectedCategory(): CategoryOption | undefined {
+    return this.categories.find(
+      (category) => category.id === this.selectedCategoryId,
+    );
+  }
+
+  private async loadCategories(): Promise<void> {
+    this.loadingCategories = true;
+    try {
+      const response = await fetch('/api/v1/categories');
+      const data = await response.json().catch(() => []);
+      if (!response.ok) throw new Error('無法讀取商品類別');
+      this.categories = data as CategoryOption[];
+      const food = this.categories.find((category) => category.code === 'FOOD');
+      this.selectedCategoryId = food?.id ?? this.categories[0]?.id ?? null;
+      const selected = this.selectedCategory;
+      if (this.categories.length === 0)
+        this.categoryStatus = '資料庫尚未建立商品類別。';
+      else if (selected && !selected.readyToCheck) {
+        this.categoryStatus =
+          '此類別尚未設定完整法規與規則；選它時不會呼叫 LLM 檢核。';
+      }
+    } catch {
+      this.categoryStatus = '無法載入商品類別，請確認後端已啟動。';
+    } finally {
+      this.loadingCategories = false;
+    }
+  }
+
+  onCategoryChanged(): void {
+    this.categoryStatus = this.selectedCategory?.readyToCheck
+      ? ''
+      : '此類別尚未設定完整法規與規則；按檢核時後端會阻止 LLM 呼叫。';
+    this.markCopyChanged();
+  }
+
+  async classifyCategory(): Promise<void> {
+    if (!this.title.trim()) {
+      this.categoryStatus = '請先在「標題」輸入商品名稱，再點 AI 協助判斷。';
+      return;
+    }
+    this.classifyingCategory = true;
+    this.categoryStatus = 'AI 正在依商品名稱與描述判斷類別…';
+    try {
+      const response = await fetch('/api/v1/categories/classify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productName: this.title,
+          description: this.description,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok)
+        throw new Error(data.message || `分類失敗（HTTP ${response.status}）`);
+      this.selectedCategoryId = data.categoryId;
+      this.markCopyChanged();
+      const percentage = Math.round((data.confidence || 0) * 100);
+      this.categoryStatus = data.readyToCheck
+        ? `AI 建議「${data.categoryName}」（信心度 ${percentage}%）：${data.reason}`
+        : `AI 建議「${data.categoryName}」（信心度 ${percentage}%），但此類別尚無完整法規資料，檢核不會呼叫 LLM。`;
+    } catch (e) {
+      this.categoryStatus = (e as Error).message;
+    } finally {
+      this.classifyingCategory = false;
+    }
+  }
 
   get bannerClass(): string {
     if (!this.result) return '';
@@ -75,17 +176,21 @@ export class LlmComponent {
   get bannerText(): string {
     if (!this.result) return '';
     if (!this.result.hasIssues) return '未發現問題，可以送審';
-    if (!this.result.submittable) return '有高風險詞句，不可送審。請先修正下方標紅的內容。';
+    if (!this.result.submittable)
+      return '有高風險詞句，不可送審。請先修正下方標紅的內容。';
     return '無高風險，可以送審，但有中低風險詞句，建議先修正。';
   }
 
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
-    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !this.checking) {
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      event.key === 'Enter' &&
+      !this.checking
+    ) {
       void this.check();
     }
   }
-
 
   fillClean(): void {
     this.title = '天然酵素飲';
@@ -94,11 +199,20 @@ export class LlmComponent {
     this.markCopyChanged();
   }
 
-  private readCopyInput(): { title: string; bullets: string[]; description: string } {
+  private readCopyInput(): {
+    title: string;
+    bullets: string[];
+    description: string;
+    categoryId: number | null;
+  } {
     return {
       title: this.title,
-      bullets: this.bulletsText.split('\n').map(x => x.trim()).filter(Boolean),
+      bullets: this.bulletsText
+        .split('\n')
+        .map((x) => x.trim())
+        .filter(Boolean),
       description: this.description,
+      categoryId: this.selectedCategoryId,
     };
   }
 
@@ -112,12 +226,30 @@ export class LlmComponent {
     }
     this.result = null;
     this.error = '';
+    if (this.categoryStatus.startsWith('AI 建議')) {
+      this.categoryStatus =
+        '文案已修改，請確認目前商品類別仍正確；需要重新判斷時再按「AI 協助判斷」。';
+    }
     this.status = '文案已修改，請按「開始檢核」重新檢核。';
   }
 
   async check(): Promise<void> {
     const input = this.readCopyInput();
-    if (!input.title.trim() && input.bullets.length === 0 && !input.description.trim()) {
+    if (!input.categoryId) {
+      this.error = '請先選擇商品類別。';
+      this.result = null;
+      return;
+    }
+    if (!this.selectedCategory?.readyToCheck) {
+      this.error = '此商品類別尚未建立法規與檢核規則，未呼叫 LLM。';
+      this.result = null;
+      return;
+    }
+    if (
+      !input.title.trim() &&
+      input.bullets.length === 0 &&
+      !input.description.trim()
+    ) {
       this.status = '請至少輸入標題、賣點或描述其中一項。';
       this.result = null;
       return;
@@ -146,7 +278,10 @@ export class LlmComponent {
       }
       this.result = data as CheckResult;
     } catch (e) {
-      if ((e as Error).name !== 'AbortError' && requestId === this.checkRequestId) {
+      if (
+        (e as Error).name !== 'AbortError' &&
+        requestId === this.checkRequestId
+      ) {
         this.error = '連不上後端，請確認應用程式有啟動。';
       }
     } finally {
@@ -161,7 +296,15 @@ export class LlmComponent {
   /** AI 修改：整篇改寫後自動重檢（POST /api/v1/compliance/rewrite-all）。 */
   async rewriteAll(): Promise<void> {
     const input = this.readCopyInput();
-    if (!input.title.trim() && input.bullets.length === 0 && !input.description.trim()) {
+    if (!input.categoryId || !this.selectedCategory?.readyToCheck) {
+      this.status = '請選擇已完成法規與規則設定的商品類別；本次未呼叫 LLM。';
+      return;
+    }
+    if (
+      !input.title.trim() &&
+      input.bullets.length === 0 &&
+      !input.description.trim()
+    ) {
       this.status = '請至少輸入標題、賣點或描述其中一項。';
       return;
     }
@@ -181,10 +324,13 @@ export class LlmComponent {
         body: JSON.stringify(input),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || `AI 修改失敗（HTTP ${res.status}）`);
+      if (!res.ok)
+        throw new Error(data.message || `AI 修改失敗（HTTP ${res.status}）`);
       if (!data.check?.summary) throw new Error('後端沒有回傳重檢結果。');
       if (JSON.stringify(this.readCopyInput()) !== snapshot) {
-        throw new Error('文案在 AI 修改期間已變更，為避免覆蓋你的輸入，未套用結果。');
+        throw new Error(
+          '文案在 AI 修改期間已變更，為避免覆蓋你的輸入，未套用結果。',
+        );
       }
       this.title = data.title || '';
       this.bulletsText = (data.bullets || []).join('\n');
@@ -194,9 +340,10 @@ export class LlmComponent {
       this.result = data.check as CheckResult;
       const summary = data.check.summary;
       const attempts = data.rewriteAttempts || 1;
-      this.status = summary.high === 0
-        ? `AI 修改已套用並完成重檢：高風險 0 筆、中風險 ${summary.medium} 筆、提示 ${summary.hint} 筆（改寫 ${attempts} 輪）。`
-        : `已套用目前風險較低的版本並完成重檢，但仍有高風險 ${summary.high} 筆；請再逐筆修改。`;
+      this.status =
+        summary.high === 0
+          ? `AI 修改已套用並完成重檢：高風險 0 筆、中風險 ${summary.medium} 筆、提示 ${summary.hint} 筆（改寫 ${attempts} 輪）。`
+          : `已套用目前風險較低的版本並完成重檢，但仍有高風險 ${summary.high} 筆；請再逐筆修改。`;
     } catch (e) {
       this.status = `AI 修改未套用：${(e as Error).message}`;
     } finally {
@@ -237,7 +384,11 @@ export class LlmComponent {
   }
 
   onDragLeave(event: DragEvent): void {
-    if (event.relatedTarget && (event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) return;
+    if (
+      event.relatedTarget &&
+      (event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)
+    )
+      return;
     this.dragging = false;
   }
 
@@ -281,15 +432,22 @@ export class LlmComponent {
     this.importing = true;
     this.importStatus = '正在讀取文件並整理欄位，請稍候…';
     try {
-      const response = await fetch('/api/v1/compliance/import', { method: 'POST', body: formData });
+      const response = await fetch('/api/v1/compliance/import', {
+        method: 'POST',
+        body: formData,
+      });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || `文件匯入失敗（HTTP ${response.status}）`);
+      if (!response.ok)
+        throw new Error(
+          data.message || `文件匯入失敗（HTTP ${response.status}）`,
+        );
       this.title = data.title || '';
       this.bulletsText = (data.bullets || []).join('\n');
       this.description = data.description || '';
       this.markCopyChanged();
       let message = `已從「${data.fileName || this.selectedImportFile.name}」填入標題、賣點與描述`;
-      if (data.visionOcrUsed) message += `；AI Vision 已辨識 PDF ${data.visionOcrPages} 頁`;
+      if (data.visionOcrUsed)
+        message += `；AI Vision 已辨識 PDF ${data.visionOcrPages} 頁`;
       this.status = `${message}。請按「開始檢核」檢查風險。`;
       this.selectedImportFile = null;
       dialog.close();
@@ -304,7 +462,11 @@ export class LlmComponent {
   segments(text: string, field: Field, bulletIndex?: number): Segment[] {
     if (!this.result) return [{ text, risk: null }];
     const findings = this.result.findings
-      .filter(f => f.field === field && (field !== 'BULLET' || f.bulletIndex === bulletIndex))
+      .filter(
+        (f) =>
+          f.field === field &&
+          (field !== 'BULLET' || f.bulletIndex === bulletIndex),
+      )
       .sort((a, b) => b.start - a.start);
     let segments: Segment[] = [{ text, risk: null }];
     for (const f of findings) {
@@ -322,7 +484,8 @@ export class LlmComponent {
         const b = Math.min(f.end, segEnd) - segStart;
         if (a > 0) next.push({ text: seg.text.slice(0, a), risk: null });
         next.push({ text: seg.text.slice(a, b), risk: f.riskLevel });
-        if (b < seg.text.length) next.push({ text: seg.text.slice(b), risk: null });
+        if (b < seg.text.length)
+          next.push({ text: seg.text.slice(b), risk: null });
       }
       segments = next;
     }

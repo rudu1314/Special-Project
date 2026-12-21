@@ -31,9 +31,9 @@ public class CopyCheckResponse {
     @AllArgsConstructor
     public static class FindingResponse {
 
-        private String field;
+        
 
-        private Integer bulletIndex;
+        
 
         private String matchedText;
 
@@ -43,7 +43,7 @@ public class CopyCheckResponse {
 
         private String riskLevel;
 
-        private String legalBasis;
+        
 
         private String reason;
 

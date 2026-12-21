@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2350" height="1830" viewBox="0 0 2350 1830" role="img" aria-labelledby="title desc">
+  <title id="title">商品文案生成與法規檢核資料表 ER 圖</title>
+  <desc id="desc">九張資料表及其外鍵關係。連線標籤標示外鍵欄位，1 對多方向由父表指向子表。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.card{fill:#fff;stroke:#cbd5e1;stroke-width:2;rx:14}.head{fill:#e8eef7;rx:14}.title{font:600 23px 'Segoe UI',sans-serif;fill:#172033}.field{font:17px 'Segoe UI',sans-serif;fill:#243247}.meta{font:15px 'Segoe UI',sans-serif;fill:#526176}.edge{fill:none;stroke:#64748b;stroke-width:2.5;marker-end:url(#arrow)}.edgeLabel{font:600 15px 'Segoe UI',sans-serif;fill:#334155}.labelBg{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1;rx:6}
+    </style>
+  </defs>
+  <rect class="bg" width="2350" height="1830"/>
+  <text x="70" y="48" class="title" style="font-size:30px">商品文案生成與法規檢核｜資料表 ER 圖</text>
+  <text x="70" y="76" class="meta">實線箭頭：一對多（1 → N）；連線標籤為子表中的外鍵欄位。欄位依目前 Java Entity 整理。</text>
+
+  <!-- Relationships are behind the table cards. -->
+  <path class="edge" d="M440 190 C520 190 540 190 630 190"/>
+  <path class="edge" d="M440 625 C530 625 535 330 630 330"/>
+  <path class="edge" d="M440 655 C525 655 545 805 630 805"/>
+  <path class="edge" d="M440 690 C760 690 890 250 1200 250"/>
+  <path class="edge" d="M1030 300 C1110 300 1110 700 1200 700"/>
+  <path class="edge" d="M1030 830 C1350 830 1450 390 1770 390"/>
+  <path class="edge" d="M1600 700 C1680 700 1680 500 1770 500"/>
+  <path class="edge" d="M1600 780 C1680 780 1680 1050 1770 1050"/>
+  <path class="edge" d="M1030 180 C1390 180 1410 950 1770 950"/>
+  <path class="edge" d="M1600 730 C1660 730 1700 1050 1770 1050"/>
+  <path class="edge" d="M440 220 C720 220 920 1335 1200 1335"/>
+  <path class="edge" d="M1600 850 C1450 850 1370 1300 1200 1300"/>
+
+  <!-- Relationship labels -->
+  <g><rect class="labelBg" x="475" y="155" width="130" height="28"/><text class="edgeLabel" x="485" y="175">created_by · 1:N</text></g>
+  <g><rect class="labelBg" x="480" y="382" width="132" height="28"/><text class="edgeLabel" x="490" y="402">category_id · 1:N</text></g>
+  <g><rect class="labelBg" x="475" y="708" width="132" height="28"/><text class="edgeLabel" x="485" y="728">category_id · 1:N</text></g>
+  <g><rect class="labelBg" x="820" y="430" width="132" height="28"/><text class="edgeLabel" x="830" y="450">category_id · 1:N</text></g>
+  <g><rect class="labelBg" x="1060" y="470" width="120" height="28"/><text class="edgeLabel" x="1070" y="490">product_id · 1:N</text></g>
+  <g><rect class="labelBg" x="1300" y="515" width="128" height="28"/><text class="edgeLabel" x="1310" y="535">template_id · 1:N</text></g>
+  <g><rect class="labelBg" x="1620" y="600" width="108" height="28"/><text class="edgeLabel" x="1630" y="620">copy_id · 1:N</text></g>
+  <g><rect class="labelBg" x="1620" y="825" width="145" height="28"/><text class="edgeLabel" x="1630" y="845">copy_version_id · 1:N</text></g>
+  <g><rect class="labelBg" x="1060" y="555" width="108" height="28"/><text class="edgeLabel" x="1070" y="575">category_id · 1:N</text></g>
+  <g><rect class="labelBg" x="1620" y="760" width="108" height="28"/><text class="edgeLabel" x="1630" y="780">rule_id · 1:N</text></g>
+  <g><rect class="labelBg" x="700" y="1190" width="120" height="28"/><text class="edgeLabel" x="710" y="1210">reviewer_id · 1:N</text></g>
+  <g><rect class="labelBg" x="1080" y="1090" width="108" height="28"/><text class="edgeLabel" x="1090" y="1110">copy_id · 1:N</text></g>
+
+  <!-- users -->
+  <g transform="translate(70 105)"><rect class="card" width="370" height="190"/><rect class="head" width="370" height="48"/><text class="title" x="20" y="32">users｜使用者</text>
+    <text class="field" x="20" y="78">🔑 id</text><text class="field" x="20" y="108">name｜姓名</text><text class="field" x="20" y="138">email｜電子郵件（唯一）</text><text class="field" x="20" y="168">role｜角色（BUYER / REVIEWER / ADMIN）</text></g>
+  <!-- categories -->
+  <g transform="translate(70 505)"><rect class="card" width="370" height="310"/><rect class="head" width="370" height="48"/><text class="title" x="20" y="32">categories｜商品類別</text>
+    <text class="field" x="20" y="78">🔑 id</text><text class="field" x="20" y="108">code｜類別代碼（唯一）</text><text class="field" x="20" y="138">name｜類別名稱</text><text class="field" x="20" y="168">legal_summary｜法規摘要</text><text class="field" x="20" y="198">brand_guide｜品牌規範</text><text class="field" x="20" y="228">enabled｜是否啟用</text></g>
+  <!-- products -->
+  <g transform="translate(630 105)"><rect class="card" width="400" height="390"/><rect class="head" width="400" height="48"/><text class="title" x="20" y="32">products｜商品</text>
+    <text class="field" x="20" y="78">🔑 id</text><text class="field" x="20" y="108">name｜品名</text><text class="field" x="20" y="138">category_id｜類別（FK）</text><text class="field" x="20" y="168">spec｜規格</text><text class="field" x="20" y="198">ingredients｜成分</text><text class="field" x="20" y="228">origin｜產地</text><text class="field" x="20" y="258">selling_points｜賣點（JSON）</text><text class="field" x="20" y="288">channel｜目標通路</text><text class="field" x="20" y="318">created_by｜建立者（FK → users）</text></g>
+  <!-- templates -->
+  <g transform="translate(630 650)"><rect class="card" width="400" height="390"/><rect class="head" width="400" height="48"/><text class="title" x="20" y="32">copy_templates｜文案模板</text>
+    <text class="field" x="20" y="78">🔑 id</text><text class="field" x="20" y="108">category_id｜商品類別（FK）</text><text class="field" x="20" y="138">channel｜通路</text><text class="field" x="20" y="168">brand_guide｜品牌規範</text><text class="field" x="20" y="198">template_body｜模板內容</text><text class="field" x="20" y="228">few_shot_examples｜範例（JSON）</text><text class="field" x="20" y="258">version｜版本</text><text class="field" x="20" y="288">enabled｜是否啟用</text></g>
+  <!-- rules -->
+  <g transform="translate(1200 105)"><rect class="card" width="400" height="390"/><rect class="head" width="400" height="48"/><text class="title" x="20" y="32">compliance_rules｜法規規則</text>
+    <text class="field" x="20" y="78">🔑 id</text><text class="field" x="20" y="108">rule_code｜規則代碼（唯一）</text><text class="field" x="20" y="138">category_id｜商品類別（FK）</text><text class="field" x="20" y="168">match_type｜比對方式</text><text class="field" x="20" y="198">pattern｜比對樣式</text><text class="field" x="20" y="228">risk_level｜風險等級</text><text class="field" x="20" y="258">legal_basis｜法規依據</text><text class="field" x="20" y="288">reason｜判定理由</text><text class="field" x="20" y="318">suggestion｜改寫建議</text><text class="field" x="20" y="348">enabled｜是否啟用</text></g>
+  <!-- copies -->
+  <g transform="translate(1200 620)"><rect class="card" width="400" height="250"/><rect class="head" width="400" height="48"/><text class="title" x="20" y="32">copies｜文案主表</text>
+    <text class="field" x="20" y="78">🔑 id</text><text class="field" x="20" y="108">product_id｜商品（FK）</text><text class="field" x="20" y="138">source｜來源（GENERATED / IMPORTED）</text><text class="field" x="20" y="168">status｜狀態（DRAFT … REJECTED）</text><text class="field" x="20" y="198">current_version｜目前版本</text></g>
+  <!-- review logs -->
+  <g transform="translate(1200 1230)"><rect class="card" width="400" height="220"/><rect class="head" width="400" height="48"/><text class="title" x="20" y="32">review_logs｜審核紀錄</text>
+    <text class="field" x="20" y="78">🔑 id</text><text class="field" x="20" y="108">copy_id｜文案（FK）</text><text class="field" x="20" y="138">reviewer_id｜審核者（FK → users）</text><text class="field" x="20" y="168">action｜動作（APPROVE / REJECT）</text><text class="field" x="20" y="198">comment、created_at｜意見、時間</text></g>
+  <!-- versions -->
+  <g transform="translate(1770 260)"><rect class="card" width="500" height="370"/><rect class="head" width="500" height="48"/><text class="title" x="20" y="32">copy_versions｜文案版本</text>
+    <text class="field" x="20" y="78">🔑 id</text><text class="field" x="20" y="108">copy_id｜文案（FK）</text><text class="field" x="20" y="138">version_no｜版本號</text><text class="field" x="20" y="168">title｜標題</text><text class="field" x="20" y="198">bullets｜三點賣點（JSON）</text><text class="field" x="20" y="228">description｜商品描述</text><text class="field" x="20" y="258">template_id｜使用模板（FK）</text><text class="field" x="20" y="288">llm_model｜LLM 模型</text><text class="field" x="20" y="318">created_at｜建立時間</text></g>
+  <!-- findings -->
+  <g transform="translate(1770 820)"><rect class="card" width="500" height="430"/><rect class="head" width="500" height="48"/><text class="title" x="20" y="32">compliance_findings｜法規檢核結果</text>
+    <text class="field" x="20" y="78">🔑 id</text><text class="field" x="20" y="108">copy_version_id｜文案版本（FK）</text><text class="field" x="20" y="138">rule_id｜法規規則（FK）</text><text class="field" x="20" y="168">detector｜檢測方式（RULE / LLM）</text><text class="field" x="20" y="198">matched_text｜命中內容</text><text class="field" x="20" y="228">start_pos、end_pos｜起訖位置</text><text class="field" x="20" y="258">risk_level｜風險等級</text><text class="field" x="20" y="288">reason｜理由</text><text class="field" x="20" y="318">suggestion｜改寫建議</text><text class="field" x="20" y="348">resolved｜是否已處理</text></g>
+  <text class="meta" x="70" y="1780">🔑 主鍵　　FK 外鍵　　JSON 欄位以 JSON 格式儲存</text>
+</svg>

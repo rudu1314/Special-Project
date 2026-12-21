@@ -1,0 +1,57 @@
+<main class="history-page">
+  <header class="history-header">
+    <div>
+      <h1>版本紀錄</h1>
+      <p>勾選兩個版本並排比較，看每次修改後風險有沒有降下來。</p>
+    </div>
+    <button class="back-button" type="button" routerLink="/copies-create"><span aria-hidden="true">←</span> 回文案</button>
+  </header>
+
+  <section class="version-table-card" aria-label="版本列表">
+    <div class="version-table-scroll">
+      <table class="version-table">
+        <thead><tr><th scope="col">比較</th><th scope="col">版本</th><th scope="col">建立時間</th><th scope="col">風險</th></tr></thead>
+        <tbody>
+          @for (version of versions; track version.id) {
+            <tr [class.selected-row]="isSelected(version.id)">
+              <td><input type="checkbox" [checked]="isSelected(version.id)" [attr.aria-label]="'比較第 ' + version.id + ' 版'" (change)="toggleVersion(version.id)" /></td>
+              <td class="version-name">第 {{ version.id }} 版 @if (version.id === currentVersion) { <span class="current-label">目前版本</span> }</td>
+              <td>{{ version.createdAt }}</td>
+              <td>
+                @if (version.passed) {
+                  <span class="risk-badge risk-pass"><span>✓</span> 通過</span>
+                } @else {
+                  <div class="risk-list">
+                    <span class="risk-badge risk-high"><span>!</span> 高風險 {{ version.high }}</span>
+                    <span class="risk-badge risk-medium"><span>▲</span> 中風險 {{ version.medium }}</span>
+                    <span class="risk-badge risk-hint"><span>●</span> 提示 {{ version.hints }}</span>
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  @if (selectedVersions.length === 2) {
+    <section class="comparison-grid" aria-label="版本內容比較">
+      @for (version of selectedVersionDetails; track version.id; let i = $index) {
+        <article class="comparison-card">
+          <header class="comparison-heading">
+            <div><span class="compare-label" [class.new-label]="i === 1">{{ i === 0 ? '較舊' : '較新' }}</span><h2>第 {{ version.id }} 版</h2></div>
+            <time>{{ version.createdAt }}</time>
+          </header>
+          <div class="comparison-copy">
+            <p>{{ version.title }}</p>
+            @for (point of version.points; track $index) { <p>{{ point }}</p> }
+            <p>{{ version.description }}</p>
+          </div>
+        </article>
+      }
+    </section>
+  } @else {
+    <p class="selection-hint">請選擇兩個版本以進行比較。</p>
+  }
+</main>

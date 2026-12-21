@@ -1,10 +1,8 @@
-
-package com.example.ABC.controller;
+package com.example.ABC.copywriting.Controller;
 
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,6 +11,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.ABC.copywriting.Dto.GenerateCopyRequest;
+import com.example.ABC.copywriting.Dto.GeneratedCopyResponse;
+import com.example.ABC.copywriting.Service.CopyGenerationService;
 import com.example.ABC.dto.CopyCheckResponse;
 import com.example.ABC.dto.CopyListResponse;
 import com.example.ABC.dto.CopyRequest;
@@ -21,15 +22,26 @@ import com.example.ABC.entity.Copy;
 import com.example.ABC.service.CopyService;
 
 @RestController
-@RequestMapping("/api/copies")
-@CrossOrigin(origins = "http://localhost:4200")
+@RequestMapping("/copies")
 public class CopyController {
-
-    private final CopyService copyService;
-
-    public CopyController(CopyService copyService) {
-        this.copyService = copyService;
+	private final CopyGenerationService copygenerationservice;
+	private final CopyService copyService;
+	
+	public CopyController(CopyGenerationService copygenerationservice,CopyService copyService) {
+		this.copygenerationservice=copygenerationservice;
+		 this.copyService = copyService;
+	};
+	
+	@PostMapping("/generate")
+	public GeneratedCopyResponse generate(
+            @RequestBody GenerateCopyRequest request) {
+        return copygenerationservice.generate(request);
     }
+	
+	
+	
+
+
 
     // 查詢所有商品文案
     @GetMapping
@@ -86,4 +98,5 @@ public class CopyController {
         Copy result = copyService.submitForReview(id);
         return ResponseEntity.ok(result);
     }
+	
 }

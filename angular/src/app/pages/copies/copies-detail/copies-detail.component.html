@@ -1,0 +1,112 @@
+<main class="copy-page">
+  <header class="page-header">
+    <div>
+      <h1>我的文案</h1>
+      <p>要新增文案，請到「商品」頁選擇商品後按「新增文案」。</p>
+    </div>
+
+    <div class="header-actions">
+      <button class="test-button" type="button" (click)="loadSampleData()">假資料</button>
+      <button class="test-button" type="button" (click)="clearTableForTest()">清空</button>
+      <button class="primary-button" type="button" routerLink="/copies-import">
+        <span aria-hidden="true">＋</span>
+        新增文案
+      </button>
+    </div>
+  </header>
+
+  <section class="toolbar" aria-label="文案篩選">
+    <label class="status-filter">
+      <span class="visually-hidden">依狀態篩選</span>
+      <select>
+        <option>狀態</option>
+        <option>已核准</option>
+        <option>已檢核</option>
+      </select>
+      <span class="select-arrow" aria-hidden="true"></span>
+    </label>
+
+    <span class="copy-count">共 {{ rows.length }} 筆</span>
+  </section>
+
+  <section class="table-card" aria-label="文案列表">
+    <div class="table-scroll">
+      <table class="copy-table">
+        <thead>
+          <tr>
+            <th scope="col">品名</th>
+            <th scope="col">標題</th>
+            <th scope="col">狀態</th>
+            <th scope="col">版本</th>
+            <th scope="col">風險</th>
+            <th scope="col">更新時間</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (row of rows; track row.id) {
+            <tr [class.highlight-row]="row.highlight">
+              <td>{{ row.productName }}</td>
+              <td>
+                <button class="copy-title" type="button" (click)="openCopy(row)">{{ row.title }}</button>
+              </td>
+              <td>
+                @if (row.status === '已核准') {
+                  <span class="badge status-approved"><span class="badge-icon">✿</span>已核准</span>
+                } @else if (row.status === '已檢核') {
+                  <span class="badge status-checked"><span class="badge-icon">☷</span>已檢核</span>
+                } @else {
+                  {{ row.status }}
+                }
+              </td>
+              <td>{{ row.version }}</td>
+              <td>
+                @if (row.passed) {
+                  <span class="badge risk-safe"><span class="badge-icon">✓</span>通過</span>
+                } @else if (row.high || row.medium || row.hints) {
+                  <span class="risk-list">
+                    @if (row.high) { <span class="badge risk-high"><span class="badge-icon">!</span>高風險 {{ row.high }}</span> }
+                    @if (row.medium) { <span class="badge risk-medium"><span class="badge-icon">▲</span>中風險 {{ row.medium }}</span> }
+                    @if (row.hints) { <span class="badge risk-hint"><span class="badge-icon">●</span>提示 {{ row.hints }}</span> }
+                  </span>
+                }
+              </td>
+              <td>{{ row.updatedAt }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="pagination">
+      <span>{{ rows.length ? '第 1－' + rows.length + ' 筆，共 ' + rows.length + ' 筆' : '目前沒有文案' }}</span>
+      <button type="button" aria-label="上一頁" disabled>‹</button>
+      <button type="button" aria-label="下一頁" disabled>›</button>
+    </footer>
+  </section>
+</main>
+
+@if (selectedCopy) {
+  <div class="modal-backdrop" role="presentation" (click)="closeCopyModal()">
+    <section class="copy-modal" role="dialog" aria-modal="true" aria-labelledby="copy-modal-title" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <h2 id="copy-modal-title">{{ selectedCopy.title }}</h2>
+        <button class="modal-close" type="button" aria-label="關閉" (click)="closeCopyModal()">×</button>
+      </header>
+      <section class="modal-section">
+        <h3>賣點</h3>
+        @if (selectedCopy.sellingPoints.length) {
+          <ol>
+            @for (point of selectedCopy.sellingPoints; track $index) { <li>{{ point }}</li> }
+          </ol>
+        } @else {
+          <p>沒有賣點資料</p>
+        }
+      </section>
+      <section class="modal-section">
+        <h3>描述</h3>
+        <p class="modal-description">{{ selectedCopy.description || '沒有描述資料' }}</p>
+      </section>
+    </section>
+  </div>
+}
