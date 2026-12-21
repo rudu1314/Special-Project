@@ -221,6 +221,108 @@
   #managedComplianceResult { scroll-margin-top: 100px; }
   .finding, .managed-finding, .preview { overflow-wrap: anywhere; }
   .import-dialog { background: white; }
+  /* ===== 商品文案管理分頁 ===== */
+
+.management-shell {
+  padding: 22px;
+}
+
+.manage-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e5eaf0;
+}
+
+.manage-toolbar > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.manage-toolbar label {
+  margin-top: 0;
+}
+
+.manage-toolbar select {
+  width: 100%;
+  padding: 10px;
+  font-size: 15px;
+}
+
+.manage-toolbar button {
+  flex-shrink: 0;
+  margin-top: 0;
+}
+
+.manage-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e5eaf0;
+}
+
+.manage-tab-button {
+  margin: 0;
+  padding: 10px 14px;
+  background: #f1f4f8;
+  color: #40516a;
+  border: 1px solid #d8e0ea;
+  font-size: 14px;
+}
+
+.manage-tab-button.active {
+  background: #1565c0;
+  border-color: #1565c0;
+  color: white;
+}
+
+.manage-section {
+  display: none;
+  padding-top: 4px;
+}
+
+.manage-section.active {
+  display: block;
+}
+
+.manage-section h2 {
+  margin-top: 18px;
+  font-size: 18px;
+}
+
+.manage-section h2:first-child {
+  margin-top: 8px;
+}
+
+.manage-section hr {
+  margin: 22px 0;
+  border: 0;
+  border-top: 1px solid #e5eaf0;
+}
+
+/* 目前文案狀態 */
+
+#copyManagementPanel > .preview {
+  position: sticky;
+  top: 82px;
+  z-index: 10;
+  background: #f0f6ff;
+  border: 1px solid #b8d2f0;
+  box-shadow: 0 4px 14px rgba(30, 60, 90, 0.12);
+}
+
+#copyManagementPanel > .preview p {
+  display: inline-block;
+  margin: 5px 18px 5px 0;
+}
+
+#managedComplianceResult {
+  scroll-margin-top: 100px;
+}
   @media (max-width: 900px) {
     body { padding: 0 14px 28px; }
     .app-header { margin: 0 -14px 16px; padding: 12px 14px; }
@@ -228,12 +330,84 @@
     .results-pane { min-height: 180px; }
   }
   @media (max-width: 560px) {
-    .app-header { align-items: flex-start; flex-direction: column; gap: 12px; }
-    .main-tabs { width: 100%; }
-    .main-tabs .tab-button { flex: 1; padding: 9px 8px; }
-    .editor-pane, .results-pane, .management-shell { padding: 14px; }
-    .editor-pane button, .management-shell button { max-width: 100%; }
+  .app-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
   }
+
+  .main-tabs {
+    width: 100%;
+  }
+
+  .main-tabs .tab-button {
+    flex: 1;
+    padding: 9px 8px;
+  }
+
+  .editor-pane,
+  .results-pane,
+  .management-shell {
+    padding: 14px;
+  }
+
+  .editor-pane button,
+  .management-shell button {
+    max-width: 100%;
+  }
+
+  .manage-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .manage-toolbar button {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .manage-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .manage-tab-button {
+    width: 100%;
+    padding: 10px 6px;
+    font-size: 13px;
+  }
+
+  #copyManagementPanel > .preview {
+    position: static;
+  }
+
+  #copyManagementPanel > .preview p {
+    display: block;
+    margin: 5px 0;
+  }
+}
+    /* 商品文案管理：捲動畫面時固定顯示目前文案狀態 */
+#copyManagementPanel > .preview {
+    position: sticky;
+    top: 82px;
+    z-index: 40;
+    background: #f0f6ff;
+    border: 1px solid #b8d2f0;
+    box-shadow: 0 4px 14px rgba(30, 60, 90, 0.12);
+}
+
+/* 狀態資訊改成橫向排列 */
+#copyManagementPanel > .preview p {
+    display: inline-block;
+    margin: 5px 18px 5px 0;
+}
+
+/* 管理頁面各區塊更清楚 */
+#copyManagementPanel h2 {
+    padding-top: 12px;
+    border-top: 1px solid #e5eaf0;
+}
+  
 
 </style>
 </head>
@@ -284,130 +458,209 @@
   </div>
 </section>
 
+
 <!-- FR-06、FR-07 商品文案管理區 -->
-</section>
 <section id="tab-manage" class="tab-panel">
-<div class="section-heading">
-  <div>
-    <h2>商品文案管理</h2>
-    <p>建立文案、管理版本、執行合規檢查、送審與匯出。</p>
+  <div class="section-heading">
+    <div>
+      <h2>商品文案管理</h2>
+      <p>分頁管理建立、合規檢查、審核及匯出作業。</p>
+    </div>
   </div>
-</div>
-<div class="management-shell">
 
-<label for="copySelect">選擇商品文案</label>
-<select id="copySelect" onchange="selectManagedCopy()">
-  <option value="">載入文案清單中...</option>
-</select>
+  <div class="management-shell">
 
-<button type="button" class="secondary" onclick="loadManagedCopies()">
-  重新載入清單
-</button>
+    <!-- 文案選擇區：固定放在最上方 -->
+    <div class="manage-toolbar">
+      <div>
+        <label for="copySelect">目前選擇的商品文案</label>
+        <select id="copySelect" onchange="selectManagedCopy()">
+          <option value="">載入文案清單中...</option>
+        </select>
+      </div>
 
-<div id="copyManagementStatus" class="auto-check-status">
-  正在載入商品文案...
-</div>
+      <button type="button" class="secondary"
+              onclick="loadManagedCopies()">
+        重新載入清單
+      </button>
+    </div>
 
-<hr>
+    <div id="copyManagementStatus" class="auto-check-status">
+      正在載入商品文案...
+    </div>
 
-<h2>建立新文案</h2>
+    <!-- 四個管理分頁 -->
+    <nav class="manage-tabs" aria-label="文案管理功能">
+      <button type="button" class="manage-tab-button active"
+              onclick="showManageSection('edit')">
+        ① 建立／修改文案
+      </button>
 
-<label for="productId">商品 ID</label>
-<input id="productId" type="number" value="1" min="1">
+      <button type="button" class="manage-tab-button"
+              onclick="showManageSection('compliance')">
+        ② 合規檢查
+      </button>
 
-<label for="copySource">文案來源</label>
-<select id="copySource">
-  <option value="MANUAL">人工建立 MANUAL</option>
-  <option value="AI">AI 產生 AI</option>
-</select>
+      <button type="button" class="manage-tab-button"
+              onclick="showManageSection('review')">
+        ③ 送審／審核
+      </button>
 
-<p class="auto-check-status">
-  建立時會自動取得上方的標題、賣點及描述。
-</p>
+      <button type="button" class="manage-tab-button"
+              onclick="showManageSection('history')">
+        ④ 版本紀錄／匯出
+      </button>
+    </nav>
 
-<button type="button" onclick="createManagedCopy()">
-  建立商品文案
-</button>
+    <!-- 分頁一：建立／修改文案 -->
+    <div id="manage-section-edit" class="manage-section active">
 
-<div id="copyManagementPanel" style="display:none; margin-top:20px;">
+      <h2>建立新文案</h2>
 
-  <div class="preview">
-    <b>文案資料</b>
-    <p>文案 ID：<span id="managedCopyId">-</span></p>
-    <p>商品名稱：<span id="managedProductName">-</span></p>
-    <p>文案標題：<span id="managedCopyTitle">-</span></p>
-    <p>版本：<span id="managedCopyVersion">-</span></p>
-    <p>目前狀態：<strong id="managedCopyStatus">-</strong></p>
+      <label for="productId">商品 ID</label>
+      <input id="productId" type="number" value="1" min="1">
+
+      <label for="copySource">文案來源</label>
+      <select id="copySource">
+        <option value="MANUAL">人工建立 MANUAL</option>
+        <option value="AI">AI 產生 AI</option>
+      </select>
+
+      <p class="auto-check-status">
+        建立時會自動取得文案檢核頁面上方的標題、賣點及描述。
+      </p>
+
+      <button type="button" onclick="createManagedCopy()">
+        建立商品文案
+      </button>
+
+      <hr>
+
+      <!-- 選擇文案後才顯示 -->
+      <div id="copyManagementPanel" style="display:none;">
+
+        <div class="preview">
+          <b>目前文案狀態</b>
+          <p>文案 ID：<span id="managedCopyId">-</span></p>
+          <p>商品名稱：<span id="managedProductName">-</span></p>
+          <p>文案標題：<span id="managedCopyTitle">-</span></p>
+          <p>版本：<span id="managedCopyVersion">-</span></p>
+          <p>目前狀態：<strong id="managedCopyStatus">-</strong></p>
+        </div>
+
+        <h2>修改既有文案</h2>
+
+        <p class="auto-check-status">
+          載入目前版本後，可以修改文案檢核頁面的標題、賣點及描述。
+          儲存後會建立新版本，不會覆蓋舊版本。
+        </p>
+
+        <button type="button" class="secondary"
+                onclick="loadSelectedCopyToEditor()">
+          載入目前文案
+        </button>
+
+        <button type="button"
+                onclick="saveManagedCopyChanges()">
+          儲存修改為新版本
+        </button>
+
+        <div id="editCopyStatus" class="auto-check-status"></div>
+
+      </div>
+    </div>
+
+    <!-- 分頁二：合規檢查 -->
+    <div id="manage-section-compliance" class="manage-section">
+
+      <h2>FR-06 文案合規檢查</h2>
+
+      <p class="auto-check-status">
+        請先在上方選擇商品文案，再執行系統合規檢查。
+      </p>
+
+      <button type="button" onclick="checkManagedCopy()">
+        執行系統合規檢查
+      </button>
+
+      <div id="managedComplianceResult" style="margin-top:20px;">
+      </div>
+
+    </div>
+
+    <!-- 分頁三：送審／審核 -->
+    <div id="manage-section-review" class="manage-section">
+
+      <h2>送出文案審核</h2>
+
+      <p class="auto-check-status">
+        完成合規檢查後，可以將文案送交審核人員。
+      </p>
+
+      <button type="button" onclick="submitManagedCopy()">
+        送出審核
+      </button>
+
+      <hr>
+
+      <h2>審核作業</h2>
+
+      <label for="reviewerEmail">審核人員 Email</label>
+      <input id="reviewerEmail" type="email"
+             value="test-admin@example.com">
+
+      <label for="reviewComment">審核意見／退回原因</label>
+      <textarea id="reviewComment"
+                placeholder="請輸入審核意見"></textarea>
+
+      <button type="button"
+              onclick="reviewManagedCopy('APPROVED')">
+        核准文案
+      </button>
+
+      <button type="button" class="secondary"
+              onclick="reviewManagedCopy('REJECTED')">
+        退回文案
+      </button>
+
+    </div>
+
+    <!-- 分頁四：紀錄／匯出 -->
+    <div id="manage-section-history" class="manage-section">
+
+      <h2>審核紀錄</h2>
+
+      <button type="button" class="secondary"
+              onclick="loadReviewHistory()">
+        查詢審核紀錄
+      </button>
+
+      <div id="reviewHistory"></div>
+
+      <hr>
+
+      <h2>FR-07 文案匯出</h2>
+
+      <p class="auto-check-status">
+        只有已核准（APPROVED）的文案才能匯出。
+      </p>
+
+      <button type="button"
+              onclick="exportManagedCopy('txt')">
+        匯出 TXT
+      </button>
+
+      <button type="button" class="secondary"
+              onclick="exportManagedCopy('csv')">
+        匯出 CSV
+      </button>
+
+    </div>
+
   </div>
-  <h2>修改既有文案</h2>
-
-  <p class="auto-check-status">
-    選擇文案後，可以載入目前版本，修改上方的標題、賣點及描述。
-    儲存後會建立新版本，舊版本不會被覆蓋。
-  </p>
-
-  <button type="button" class="secondary"
-          onclick="loadSelectedCopyToEditor()">
-    載入目前文案
-  </button>
-
-  <button type="button"
-          onclick="saveManagedCopyChanges()">
-    儲存修改為新版本
-  </button>
-
-  <div id="editCopyStatus" class="auto-check-status"></div>
-  <h2>FR-06 文案審核</h2>
-
-  <button type="button" onclick="checkManagedCopy()">
-    執行系統合規檢查
-  </button>
-	<!-- FR-06 系統合規檢查結果 -->
-<div id="managedComplianceResult" style="margin-top:20px;">
-</div>
-  <button type="button" onclick="submitManagedCopy()">
-    送出審核
-  </button>
-
-  <label for="reviewerEmail">審核人員 Email</label>
-  <input id="reviewerEmail" type="email"
-         value="test-admin@example.com">
-
-  <label for="reviewComment">審核意見／退回原因</label>
-  <textarea id="reviewComment"
-            placeholder="請輸入審核意見"></textarea>
-
-  <button type="button" onclick="reviewManagedCopy('APPROVED')">
-    核准文案
-  </button>
-
-  <button type="button" class="secondary"
-          onclick="reviewManagedCopy('REJECTED')">
-    退回文案
-  </button>
-
-  <h3>審核紀錄</h3>
-  <button type="button" class="secondary"
-          onclick="loadReviewHistory()">
-    查詢審核紀錄
-  </button>
-  <div id="reviewHistory"></div>
-
-  <h2>FR-07 文案匯出</h2>
-
-  <button type="button" onclick="exportManagedCopy('txt')">
-    匯出 TXT
-  </button>
-
-  <button type="button" class="secondary"
-          onclick="exportManagedCopy('csv')">
-    匯出 CSV
-  </button>
-
-</div>
-</div>
 </section>
 <!-- FR-06、FR-07 商品文案管理區結束 -->
+
 
 
 
@@ -1457,7 +1710,25 @@ async function exportManagedCopy(format) {
       alert('匯出失敗：' + error.message);
   }
 }
+//商品文案管理：四個內部分頁切換
+function showManageSection(name) {
 
+  document.querySelectorAll('.manage-section').forEach(section => {
+    section.classList.toggle(
+      'active',
+      section.id === 'manage-section-' + name
+    );
+  });
+
+  document.querySelectorAll('.manage-tab-button').forEach(button => {
+    button.classList.toggle(
+      'active',
+      button.getAttribute('onclick') ===
+        `showManageSection('${name}')`
+    );
+  });
+
+}
 // 主畫面分頁切換
 function showTab(name) {
   document.querySelectorAll('.tab-panel').forEach(panel => {
