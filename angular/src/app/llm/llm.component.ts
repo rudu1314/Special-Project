@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { PRODUCTS } from '../shared/products';
 
 type RiskLevel = 'HIGH' | 'MEDIUM' | 'HINT';
 type Field = 'TITLE' | 'BULLET' | 'DESCRIPTION';
@@ -50,11 +51,13 @@ interface CategoryOption {
   styleUrl: './llm.component.scss',
 })
 export class LlmComponent implements OnInit {
-  title = '天然酵素飲';
+  title = '';
+  readonly products = PRODUCTS;
   bulletsText = '幫助排毒，身體更輕盈\n清爽酸甜，餐後一杯剛剛好';
   description = '每天一杯，有助降血壓，適合忙碌的上班族。';
   categories: CategoryOption[] = [];
   selectedCategoryId: number | null = null;
+  selectedChannel = '';
   loadingCategories = false;
   classifyingCategory = false;
   categoryStatus = '';
@@ -120,6 +123,22 @@ export class LlmComponent implements OnInit {
     } finally {
       this.loadingCategories = false;
     }
+  }
+
+  /** 標題選了商品品名，通路、賣點、描述自動帶入該商品在商品頁的資料。 */
+  onTitleSelected(): void {
+    const product = this.products.find((item) => item.name === this.title);
+    if (product) {
+      this.selectedChannel = product.channel;
+      this.bulletsText = (product.sellingPoints || []).join('\n');
+      this.description = product.description || '';
+    }
+    this.markCopyChanged();
+  }
+
+  /** 匯入文件或範例帶入的標題不在商品清單時，仍要在下拉裡顯示得出來。 */
+  get titleNotInProducts(): boolean {
+    return !!this.title && !this.products.some((item) => item.name === this.title);
   }
 
   onCategoryChanged(): void {

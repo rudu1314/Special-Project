@@ -1,13 +1,19 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { saveProduct } from '../../../shared/products';
 
 @Component({
   selector: 'app-products-editor',
-  imports: [RouterLink],
+  imports: [RouterLink, FormsModule],
   templateUrl: './products-editor.component.html',
   styleUrl: './products-editor.component.scss'
 })
 export class ProductsEditorComponent {
+  name = '';
+  category = '';
+  channel: 'ecommerce' | 'retail' | '' = '';
+  description = '';
   readonly maxSellingPoints = 5;
   readonly maxSellingPointLength = 50;
   sellingPoints: string[] = ['', ''];
@@ -38,6 +44,20 @@ export class ProductsEditorComponent {
   showToast = false;
 
   saveProduct(): void {
+    if (this.name.trim() && this.channel) {
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      saveProduct({
+        name: this.name.trim(),
+        category: this.category || '食品',
+        channel: this.channel,
+        channelLabel: this.channel === 'ecommerce' ? '電商' : '實體通路',
+        creator: '我',
+        updatedAt: `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
+        sellingPoints: this.sellingPoints.map((point) => point.trim()).filter(Boolean),
+        description: this.description.trim(),
+      });
+    }
     this.saved = true;
     this.showToast = true;
 

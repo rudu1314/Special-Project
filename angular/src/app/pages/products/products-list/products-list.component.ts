@@ -11,6 +11,7 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule, MatTableDataSource } from '@angular/material/table';
+import { PRODUCTS } from '../../../shared/products';
 
 
 @Component({
@@ -30,7 +31,7 @@ import { MatTableModule, MatTableDataSource } from '@angular/material/table';
   styleUrl: './products-list.component.scss'
 })
 export class ProductsListComponent {
-
+  readonly products = PRODUCTS;
 }
 
 

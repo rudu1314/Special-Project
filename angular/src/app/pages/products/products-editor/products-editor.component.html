@@ -20,17 +20,17 @@
       <div class="form-row">
         <label class="field field-select">
           <span class="field-label">品類 <b>*</b></span>
-          <select required>
-            <option value="" selected disabled>品類</option>
-            <option value="food">食品</option>
-            <option value="beauty">美妝</option>
-            <option value="household">居家用品</option>
+          <select required name="category" [(ngModel)]="category">
+            <option value="" disabled>品類</option>
+            <option value="食品">食品</option>
+            <option value="美妝">美妝</option>
+            <option value="居家用品">居家用品</option>
           </select>
         </label>
 
         <label class="field field-select">
-          <select required aria-label="目標通路">
-            <option value="" selected disabled>目標通路 *</option>
+          <select required aria-label="目標通路" name="channel" [(ngModel)]="channel">
+            <option value="" disabled>目標通路 *</option>
             <option value="ecommerce">電商</option>
             <option value="retail">實體通路</option>
           </select>
@@ -39,9 +39,9 @@
       </div>
 
       <div class="field-group">
-        <input id="product-name" type="text" maxlength="100" required placeholder=" " />
+        <input id="product-name" type="text" maxlength="100" required placeholder=" " name="name" [(ngModel)]="name" />
         <label for="product-name">品名 <b>*</b></label>
-        <span class="character-count">0 / 100</span>
+        <span class="character-count">{{ name.length }} / 100</span>
       </div>
 
       <div class="form-row">
@@ -60,6 +60,10 @@
       <div class="field-group textarea-group">
         <textarea id="product-ingredients" rows="4" placeholder=" "></textarea>
         <label for="product-ingredients">成分</label>
+      </div>
+      <div class="field-group textarea-group">
+        <textarea id="product-description" rows="4" placeholder=" " name="description" [(ngModel)]="description"></textarea>
+        <label for="product-description">描述</label>
       </div>
     </form>
   </section>
@@ -121,7 +125,7 @@
   <section class="save-success" role="status">
     <span class="success-icon" aria-hidden="true">✓</span>
     <div>
-      <strong>商品「台南青仁黑豆茶」已儲存</strong>
+      <strong>商品「{{ name }}」已儲存</strong>
       <p>下一步：替這個商品建立文案。</p>
       <button class="create-copy-button" type="button" routerLink="/copies-import">
         ✨ 用模板生成文案

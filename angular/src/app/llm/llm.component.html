@@ -31,14 +31,19 @@
       <label for="title"
         >標題 <span class="count">{{ title.length }} 字</span></label
       >
-      <input
+      <select
         id="title"
+        class="channel-select"
         [(ngModel)]="title"
         name="title"
-        (ngModelChange)="markCopyChanged()"
-        placeholder="例如：天然酵素飲"
-        autocomplete="off"
-      />
+        (ngModelChange)="onTitleSelected()"
+      >
+        <option value="" disabled>請選擇商品品名</option>
+        <option *ngFor="let product of products" [value]="product.name">
+          {{ product.name }}
+        </option>
+        <option *ngIf="titleNotInProducts" [value]="title">{{ title }}</option>
+      </select>
 
       <label for="category">商品類別</label>
       <div class="category-row">
@@ -75,6 +80,18 @@
       <p class="category-status" role="status" *ngIf="categoryStatus">
         {{ categoryStatus }}
       </p>
+
+      <label for="channel">通路</label>
+      <select
+        id="channel"
+        class="channel-select"
+        name="channel"
+        [(ngModel)]="selectedChannel"
+      >
+        <option value="" disabled>請選擇通路</option>
+        <option value="ecommerce">電商</option>
+        <option value="retail">實體通路</option>
+      </select>
 
       <label for="bullets"
         >賣點 <small>一行一點</small>

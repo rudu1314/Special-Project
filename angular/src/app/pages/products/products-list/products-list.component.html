@@ -25,12 +25,12 @@
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td class="product-name">雙韻綠茶</td>
-            <td><span class="badge"><span class="badge-icon">◈</span>食品</span></td>
-            <td><span class="badge"><span class="badge-icon">▤</span>電商</span></td>
-            <td>採購小王</td>
-            <td>2026/12/01 17:00</td>
+          <tr *ngFor="let product of products">
+            <td class="product-name">{{ product.name }}</td>
+            <td><span class="badge"><span class="badge-icon">◈</span>{{ product.category }}</span></td>
+            <td><span class="badge"><span class="badge-icon">▤</span>{{ product.channelLabel }}</span></td>
+            <td>{{ product.creator }}</td>
+            <td>{{ product.updatedAt }}</td>
             <td class="actions">
               <button class="add-button" type="button">
                 <span aria-hidden="true">✎</span>
@@ -46,7 +46,7 @@
       </table>
 
       <div class="pagination">
-        <span>第 1－1 筆，共 1 筆</span>
+        <span>第 1－{{ products.length }} 筆，共 {{ products.length }} 筆</span>
         <button type="button" aria-label="上一頁">‹</button>
         <button type="button" aria-label="下一頁">›</button>
       </div>

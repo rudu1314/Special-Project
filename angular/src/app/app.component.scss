@@ -1,11 +1,20 @@
 .layout {
   display: flex;
   min-height: calc(100vh - 64px);
+  background: linear-gradient(150deg, #e0f2fe 0%, #eef4ff 45%, #ecfccb 100%);
 }
 
 app-sidebar {
-  width: 240px;
-  flex: 0 0 150px;
+  width: 220px;
+  flex: 0 0 220px;
+  transition: width .65s cubic-bezier(0.22, 1, 0.36, 1), flex-basis .65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 側邊欄收合時版面同步平滑縮窄（僅呈現，功能不變）。
+   .sidebar 在子元件內，需 ::ng-deep 才能跨越 Angular 樣式封裝比對到。 */
+.layout:has(::ng-deep app-sidebar .sidebar.collapsed) app-sidebar {
+  width: 76px;
+  flex-basis: 76px;
 }
 
 main {
@@ -13,7 +22,39 @@ main {
   min-width: 0;
   overflow-x: hidden;
   padding: 24px;
-  background-color: #eef4ff;
+  background-color: transparent;
+}
+
+/* 頁面轉場（參考 Sales Pipeline CRM Dashboard Reel）：
+   fill 用 backwards 不用 both：動畫結束後不保留 transform/filter，
+   否則會形成 containing block，讓頁面內的 dialog 彈窗定位與 backdrop 跑掉；
+   dialog 本身也排除在區塊交錯動畫外。
+   切換頁面時新內容淡入＋上移＋模糊消散，內部區塊再交錯進場，
+   全程平滑 ease-out、無彈跳。路由插入的元件不在本元件模板內，
+   必須用 ::ng-deep，否則 Angular 樣式封裝會讓選擇器比對不到。 */
+::ng-deep .layout > main > *:not(router-outlet):not(dialog) {
+  display: block;
+  animation: page-in .75s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+::ng-deep .layout > main > *:not(router-outlet):not(dialog) > *:not(dialog) {
+  animation: block-in .7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+::ng-deep .layout > main > *:not(router-outlet):not(dialog) > *:not(dialog):nth-child(1) { animation-delay: .05s; }
+::ng-deep .layout > main > *:not(router-outlet):not(dialog) > *:not(dialog):nth-child(2) { animation-delay: .12s; }
+::ng-deep .layout > main > *:not(router-outlet):not(dialog) > *:not(dialog):nth-child(3) { animation-delay: .19s; }
+::ng-deep .layout > main > *:not(router-outlet):not(dialog) > *:not(dialog):nth-child(4) { animation-delay: .26s; }
+::ng-deep .layout > main > *:not(router-outlet):not(dialog) > *:not(dialog):nth-child(5) { animation-delay: .33s; }
+::ng-deep .layout > main > *:not(router-outlet):not(dialog) > *:not(dialog):nth-child(6) { animation-delay: .40s; }
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(24px) scale(.985); filter: blur(10px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+
+@keyframes block-in {
+  from { opacity: 0; transform: translateY(16px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
 }
 
 @media (max-width: 800px) {
@@ -22,7 +63,18 @@ main {
     flex-basis: 150px;
   }
 
+  .layout:has(::ng-deep app-sidebar .sidebar.collapsed) app-sidebar {
+    width: 64px;
+    flex-basis: 64px;
+  }
+
   main {
     padding: 16px;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  app-sidebar { transition: none; }
+  ::ng-deep .layout > main > *:not(router-outlet):not(dialog),
+  ::ng-deep .layout > main > *:not(router-outlet):not(dialog) > *:not(dialog) { animation: none; }
 }
