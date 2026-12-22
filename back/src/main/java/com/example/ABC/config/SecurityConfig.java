@@ -20,6 +20,7 @@ public class SecurityConfig {
         return http
         		.csrf(csrf -> csrf.ignoringRequestMatchers(
         				  "/api/v1/compliance/**",
+        				  "/api/v1/rules/**",
                           "/api/copies/**",
                           "/copies/**",
                           "/categories/**",
