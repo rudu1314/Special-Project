@@ -1,1 +1,339 @@
-<p>templates works!</p>
+<section class="templates-page">
+  <header class="page-header">
+    <div>
+      <h1>文案模板管理</h1>
+      <p>依商品類別與通路維護文案生成時使用的品牌規範和模板。</p>
+    </div>
+
+    <button
+      class="button button-primary"
+      type="button"
+      (click)="openCreateForm()"
+    >
+      <span aria-hidden="true">＋</span>
+      新增模板
+    </button>
+  </header>
+
+  @if (errorMessage) {
+    <p class="error-message" role="alert">{{ errorMessage }}</p>
+  }
+
+  @if (isLoading) {
+    <div class="state-card" role="status">正在載入模板……</div>
+  } @else if (templates.length === 0) {
+    <div class="state-card empty-state">
+      <span class="empty-icon" aria-hidden="true">▤</span>
+      <strong>目前沒有模板資料</strong>
+      <p>新增一筆模板，設定適用的商品類別與通路。</p>
+      <button
+        class="button button-outline"
+        type="button"
+        (click)="openCreateForm()"
+      >
+        新增第一筆模板
+      </button>
+    </div>
+  } @else {
+    <div class="table-card">
+      <div class="table-toolbar">
+        <div>
+          <h2>模板清單</h2>
+          <span>共 {{ templates.length }} 筆</span>
+        </div>
+        <button
+          class="refresh-button"
+          type="button"
+          (click)="loadTemplates()"
+          [disabled]="isLoading || isSaving"
+        >
+          <span aria-hidden="true">↻</span>
+          重新載入
+        </button>
+      </div>
+
+      <div class="table-scroll">
+        <table class="templates-table">
+          <thead>
+            <tr>
+              <th>商品類別</th>
+              <th>通路</th>
+              <th>版本</th>
+              <th>狀態</th>
+              <th>品牌規範</th>
+              <th>模板內容</th>
+              <th aria-label="操作">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (template of templates; track template.id) {
+              <tr>
+                <td class="category-cell">
+                  <strong>{{ template.categoryName }}</strong>
+                  <span class="category-code">{{ template.categoryCode }}</span>
+                </td>
+                <td>
+                  <span class="channel-tag">{{ template.channel }}</span>
+                </td>
+                <td>v{{ template.version }}</td>
+                <td>
+                  <span
+                    class="status-badge"
+                    [class.status-disabled]="!template.enabled"
+                  >
+                    <span class="status-dot" aria-hidden="true"></span>
+                    {{ template.enabled ? "啟用" : "停用" }}
+                  </span>
+                </td>
+                <td
+                  class="text-preview"
+                  [title]="template.brandGuide || '未設定'"
+                >
+                  {{ template.brandGuide || "未設定品牌規範" }}
+                </td>
+                <td class="text-preview" [title]="template.templateBody">
+                  {{ template.templateBody }}
+                </td>
+                <td class="row-actions">
+                  <button
+                    class="text-action"
+                    type="button"
+                    (click)="openHistory(template)"
+                    [disabled]="isSaving || isLoadingHistory"
+                  >
+                    版本紀錄
+                  </button>
+                  <button
+                    class="text-action"
+                    type="button"
+                    (click)="openEditForm(template)"
+                    [disabled]="isSaving"
+                  >
+                    編輯
+                  </button>
+                  <button
+                    class="text-action"
+                    type="button"
+                    (click)="toggleEnabled(template)"
+                    [disabled]="isSaving"
+                  >
+                    {{ template.enabled ? "停用" : "啟用" }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  @if (showForm) {
+    <div class="modal-backdrop" (click)="cancelForm()">
+      <section
+        class="editor-modal"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="editingTemplateId === null ? '新增模板' : '編輯模板'"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="modal-header">
+          <div>
+            <span class="modal-eyebrow">TEMPLATE SETTINGS</span>
+            <h2>{{ editingTemplateId === null ? "新增模板" : "編輯模板" }}</h2>
+          </div>
+          <button
+            class="close-button"
+            type="button"
+            aria-label="關閉"
+            (click)="cancelForm()"
+          >
+            ×
+          </button>
+        </header>
+
+        <p class="modal-description">
+          設定模板適用的商品類別、通路與文案生成指引。
+        </p>
+
+        <form class="template-form" (ngSubmit)="saveTemplate()">
+          <div class="form-row">
+            <label class="form-field">
+              <span>商品類別 ID <b>*</b></span>
+              <input
+                type="number"
+                min="1"
+                name="categoryId"
+                [(ngModel)]="draft.categoryId"
+                placeholder="例如 1"
+                required
+              />
+              <small>請填入資料庫中已存在的類別 ID。</small>
+            </label>
+
+            <label class="form-field">
+              <span>目標通路 <b>*</b></span>
+              <input
+                type="text"
+                name="channel"
+                [(ngModel)]="draft.channel"
+                placeholder="例如 WEBSITE"
+                required
+              />
+            </label>
+          </div>
+
+          <label class="form-field">
+            <span>品牌規範</span>
+            <textarea
+              name="brandGuide"
+              [(ngModel)]="draft.brandGuide"
+              rows="3"
+              placeholder="描述文案語氣、用詞或品牌要求"
+            ></textarea>
+          </label>
+
+          <label class="form-field">
+            <span>模板內容 <b>*</b></span>
+            <textarea
+              name="templateBody"
+              [(ngModel)]="draft.templateBody"
+              rows="5"
+              placeholder="說明 AI 要如何依商品資料產生文案"
+              required
+            ></textarea>
+          </label>
+
+          <label class="form-field">
+            <span>Few-shot 範例</span>
+            <textarea
+              name="fewShotExamplesText"
+              [(ngModel)]="draft.fewShotExamplesText"
+              rows="4"
+              placeholder="每行輸入一筆範例"
+            ></textarea>
+            <small>每一行會儲存為一筆範例。</small>
+          </label>
+
+          @if (editingTemplateId !== null) {
+            <label class="enabled-toggle">
+              <input
+                type="checkbox"
+                name="enabled"
+                [(ngModel)]="draft.enabled"
+              />
+              <span>啟用此模板</span>
+            </label>
+          }
+
+          <footer class="form-actions">
+            <button
+              class="button button-outline"
+              type="button"
+              (click)="cancelForm()"
+              [disabled]="isSaving"
+            >
+              取消
+            </button>
+            <button
+              class="button button-primary"
+              type="submit"
+              [disabled]="isSaving"
+            >
+              {{ isSaving ? "儲存中……" : "儲存模板" }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (showHistory && historyTemplate) {
+    <div class="modal-backdrop" (click)="closeHistory()">
+      <section
+        class="history-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="模板版本紀錄"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="modal-header">
+          <div>
+            <span class="modal-eyebrow">VERSION HISTORY</span>
+            <h2>版本紀錄</h2>
+            <p class="history-template-name">
+              {{ historyTemplate.categoryName }} · {{ historyTemplate.channel }}
+            </p>
+          </div>
+          <button
+            class="close-button"
+            type="button"
+            aria-label="關閉版本紀錄"
+            (click)="closeHistory()"
+          >
+            ×
+          </button>
+        </header>
+
+        @if (isLoadingHistory) {
+          <div class="history-state" role="status">正在載入版本紀錄……</div>
+        } @else if (historyError) {
+          <p class="error-message history-error" role="alert">
+            {{ historyError }}
+          </p>
+        } @else if (templateVersions.length === 0) {
+          <div class="history-state">
+            目前沒有版本快照資料。
+          </div>
+        } @else {
+          <div class="version-list">
+            @for (version of templateVersions; track version.id) {
+              <article class="version-card">
+                <header class="version-card-header">
+                  <div class="version-title">
+                    <h3>第 {{ version.versionNo }} 版</h3>
+                    @if (version.versionNo === historyTemplate.version) {
+                      <span class="current-version-tag">目前版本</span>
+                    }
+                  </div>
+                  <time>{{ formatDateTime(version.createdAt) }}</time>
+                </header>
+
+                <div class="version-meta">
+                  <span>{{ version.categoryName }}（{{ version.categoryCode }}）</span>
+                  <span class="channel-tag">{{ version.channel }}</span>
+                </div>
+
+                <section class="history-field">
+                  <h4>品牌規範</h4>
+                  <p>{{ version.brandGuide || '未設定品牌規範' }}</p>
+                </section>
+
+                <section class="history-field">
+                  <h4>模板內容</h4>
+                  <p class="history-body">{{ version.templateBody }}</p>
+                </section>
+
+                <section class="history-field">
+                  <h4>Few-shot 範例</h4>
+                  @if (version.fewShotExamples?.length) {
+                    <ol>
+                      @for (
+                        example of version.fewShotExamples ?? [];
+                        track $index
+                      ) {
+                        <li>{{ example }}</li>
+                      }
+                    </ol>
+                  } @else {
+                    <p>沒有範例</p>
+                  }
+                </section>
+              </article>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  }
+</section>
