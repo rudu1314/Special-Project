@@ -1,9 +1,6 @@
-
-
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { saveProduct } from '../../../shared/products';
 
 interface CategoryOption {
   id: number;
@@ -26,25 +23,22 @@ interface SavedProduct {
   selector: 'app-products-editor',
   standalone: true,
   imports: [FormsModule, RouterLink],
-
   templateUrl: './products-editor.component.html',
   styleUrl: './products-editor.component.scss',
 })
-export class ProductsEditorComponent {
+export class ProductsEditorComponent implements OnInit {
   name = '';
-  category = '';
-  channel: 'ecommerce' | 'retail' | '' = '';
-  description = '';
-  readonly maxSellingPoints = 5;
-  readonly maxSellingPointLength = 50;
-  categories: CategoryOption[] = [];
-  channels: string[] = [];
   categoryId: number | null = null;
-
+  channel = '';
   spec = '';
   ingredients = '';
   origin = '';
   sellingPoints: string[] = [''];
+
+  readonly maxSellingPoints = 5;
+  readonly maxSellingPointLength = 50;
+  categories: CategoryOption[] = [];
+  channels: string[] = [];
 
   loadingCategories = false;
   loadingChannels = false;
@@ -112,37 +106,19 @@ export class ProductsEditorComponent {
     }
   }
 
+  channelLabel(channel: string): string {
+    const labels: Record<string, string> = {
+      ecommerce: '電商',
+      retail: '實體通路',
+    };
+    return labels[channel] ?? channel;
+  }
+
   get categoryName(): string {
     return (
       this.categories.find((category) => category.id === this.categoryId)
         ?.name ?? ''
     );
-  }
-
-  saved = false;
-  showToast = false;
-
-  saveProduct(): void {
-    if (this.name.trim() && this.channel) {
-      const now = new Date();
-      const pad = (n: number) => String(n).padStart(2, '0');
-      saveProduct({
-        name: this.name.trim(),
-        category: this.category || '食品',
-        channel: this.channel,
-        channelLabel: this.channel === 'ecommerce' ? '電商' : '實體通路',
-        creator: '我',
-        updatedAt: `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
-        sellingPoints: this.sellingPoints.map((point) => point.trim()).filter(Boolean),
-        description: this.description.trim(),
-      });
-    }
-    this.saved = true;
-    this.showToast = true;
-
-    setTimeout(() => {
-      this.showToast = false;
-    }, 3000);
   }
 
   get filledPoints(): string[] {
@@ -173,7 +149,7 @@ export class ProductsEditorComponent {
     if (this.sellingPoints.length > 1) this.sellingPoints.splice(index, 1);
   }
 
-  async saveProduct2(): Promise<void> {
+  async saveProduct(): Promise<void> {
     if (this.saving || this.savedProduct) return;
     this.error = '';
     if (

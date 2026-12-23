@@ -1,3 +1,4 @@
+import { routes } from './../app.routes';
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -52,8 +53,12 @@ interface CategoryOption {
   styleUrl: './llm.component.scss',
 })
 export class LlmComponent implements OnInit {
+  constructor(private readonly route:ActivatedRoute){
+
+  }
   title = '';
   readonly products = PRODUCTS;
+  incomingCopyId: number | null = null;
   bulletsText = '幫助排毒，身體更輕盈\n清爽酸甜，餐後一杯剛剛好';
   description = '每天一杯，有助降血壓，適合忙碌的上班族。';
   categories: CategoryOption[] = [];
@@ -137,8 +142,7 @@ export class LlmComponent implements OnInit {
       if (!response.ok) throw new Error('無法讀取商品類別');
       this.categories = data as CategoryOption[];
       const food = this.categories.find((category) => category.code === 'FOOD');
-      this.selectedCategoryId = this.incomingCopyId !== null
-        ? null : food?.id ?? this.categories[0]?.id ?? null;
+      this.selectedCategoryId = food?.id ?? this.categories[0]?.id ?? null;
       const selected = this.selectedCategory;
       if (this.categories.length === 0)
         this.categoryStatus = '資料庫尚未建立商品類別。';
