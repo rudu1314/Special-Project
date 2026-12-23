@@ -1,5 +1,6 @@
-import { Component, OnInit } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, OnInit, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Router, RouterLink } from '@angular/router';
 
 interface CopyListItem {
   id: number;
@@ -15,12 +16,24 @@ interface CopyListItem {
   sellingPoints: string[];
   description: string;
   highlight?: boolean;
+  isDatabaseRecord?: boolean;
 }
 
 interface ImportedCopy {
   title: string;
   sellingPoints?: string[];
   description: string;
+}
+
+interface CopyApiResponse {
+  id: number;
+  productName: string;
+  title: string | null;
+  status: string;
+  currentVersion: number;
+  sellingPoints: string[];
+  description: string | null;
+  updatedAt: string | null;
 }
 
 @Component({
@@ -30,45 +43,50 @@ interface ImportedCopy {
   styleUrl: './copies-detail.component.scss'
 })
 export class CopiesDetailComponent implements OnInit {
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly copiesApiUrl = 'http://localhost:8080/api/copies';
   rows: CopyListItem[] = [];
   selectedCopy: CopyListItem | null = null;
+  isLoading = false;
+  loadError = '';
 
   private readonly rowsStorageKey = 'copies-detail-rows';
   private readonly pendingCopiesKey = 'pendingCopiesImport';
 
   ngOnInit(): void {
-    const savedRows = sessionStorage.getItem(this.rowsStorageKey);
-    if (savedRows !== null) {
-      try {
-        this.rows = JSON.parse(savedRows) as CopyListItem[];
-      } catch {
-        this.rows = this.createSampleRows();
-      }
-    } else {
-      this.rows = this.createSampleRows();
-    }
-
-    const pendingCopies = sessionStorage.getItem(this.pendingCopiesKey);
-    if (pendingCopies) {
-      try {
-        const importedCopies = JSON.parse(pendingCopies) as ImportedCopy[];
-        this.rows = [
-          ...this.rows,
-          ...importedCopies.map(copy => this.createImportedRow(copy))
-        ];
-      } catch {
-        // Ignore invalid pending data and keep the current table rows.
-      }
-      sessionStorage.removeItem(this.pendingCopiesKey);
-    }
-
-    this.saveRows();
+    this.loadDatabaseData();
   }
 
-  clearTableForTest(): void {
-    this.rows = [];
-    this.selectedCopy = null;
-    this.saveRows();
+  loadDatabaseData(): void {
+    this.isLoading = true;
+    this.loadError = '';
+    this.http.get<CopyApiResponse[]>(this.copiesApiUrl).subscribe({
+      next: copies => {
+        this.rows = copies.map(copy => ({
+          id: copy.id,
+          productName: copy.productName,
+          title: copy.title ?? '',
+          status: this.displayStatus(copy.status),
+          version: `v${copy.currentVersion}`,
+          high: 0,
+          medium: 0,
+          hints: 0,
+          passed: false,
+          updatedAt: copy.updatedAt ? this.formatDateTime(copy.updatedAt) : '',
+          sellingPoints: copy.sellingPoints ?? [],
+          description: copy.description ?? '',
+          isDatabaseRecord: true
+        }));
+        this.selectedCopy = null;
+        this.isLoading = false;
+        sessionStorage.removeItem(this.rowsStorageKey);
+      },
+      error: () => {
+        this.loadError = '無法載入資料庫文案，請確認後端服務正在執行。';
+        this.isLoading = false;
+      }
+    });
   }
 
   loadSampleData(): void {
@@ -78,28 +96,35 @@ export class CopiesDetailComponent implements OnInit {
   }
 
   openCopy(copy: CopyListItem): void {
-    this.selectedCopy = copy;
+    if (copy.isDatabaseRecord) {
+      void this.router.navigate(['/copies', copy.id, 'create']);
+      return;
+    }
+    void this.router.navigate(['/copies-create']);
   }
 
   closeCopyModal(): void {
     this.selectedCopy = null;
   }
 
-  private createImportedRow(copy: ImportedCopy): CopyListItem {
-    return {
-      id: Date.now() + Math.floor(Math.random() * 100000),
-      productName: '',
-      title: copy.title ?? '',
-      status: '',
-      version: '',
-      high: 0,
-      medium: 0,
-      hints: 0,
-      passed: false,
-      updatedAt: '',
-      sellingPoints: Array.isArray(copy.sellingPoints) ? copy.sellingPoints : [],
-      description: copy.description ?? ''
-    };
+  private displayStatus(status: string): string {
+    switch (status) {
+      case 'APPROVED': return '已核准';
+      case 'CHECKED': return '已檢核';
+      case 'SUBMITTED': return '已送審';
+      case 'REJECTED': return '已退回';
+      case 'DRAFT': return '草稿';
+      default: return status;
+    }
+  }
+
+  private formatDateTime(value: string): string {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return new Intl.DateTimeFormat('zh-TW', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).format(date);
   }
 
   private saveRows(): void {

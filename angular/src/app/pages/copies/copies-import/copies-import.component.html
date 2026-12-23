@@ -13,13 +13,17 @@
     <div class="product-icon" aria-hidden="true">▣</div>
     <div class="product-info">
       <span class="product-label">商品</span>
-      <strong>台南青仁黑豆茶</strong>
+      <strong>{{ isLoadingProduct ? '載入商品中…' : productName }}</strong>
     </div>
     <div class="product-tags">
-      <span class="product-tag"><span aria-hidden="true">♟</span> 食品</span>
-      <span class="product-tag"><span aria-hidden="true">▤</span> 電商</span>
+      <span class="product-tag"><span aria-hidden="true">♟</span> {{ productCategory }}</span>
+      <span class="product-tag"><span aria-hidden="true">▤</span> {{ productChannel }}</span>
     </div>
   </section>
+
+  @if (productLoadError) {
+    <p class="field-hint" role="alert">{{ productLoadError }}</p>
+  }
 
   <section class="create-card" aria-label="建立文案">
     <div class="tabs" role="tablist" aria-label="文案建立方式">

@@ -1,5 +1,6 @@
-import { Component, OnDestroy, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 interface CopyImportData {
   title: string;
@@ -18,14 +19,30 @@ interface CopyImportEditResponse {
   data: CopyImportData;
 }
 
+interface ProductDetailsResponse {
+  id: number;
+  name: string;
+  category: string;
+  channel: string;
+}
+
 @Component({
   selector: 'app-copies-import',
   imports: [RouterLink],
   templateUrl: './copies-import.component.html',
   styleUrl: './copies-import.component.scss'
 })
-export class CopiesImportComponent implements OnDestroy {
+export class CopiesImportComponent implements OnInit, OnDestroy {
+  private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly productsApiUrl = 'http://localhost:8080/api/products';
+  productId: number | null = null;
+  productName = '台南青仁黑豆茶';
+  productCategory = '食品';
+  productChannel = '電商';
+  isLoadingProduct = false;
+  productLoadError = '';
   activeTab: 'template' | 'import' = 'template';
   selectedTemplate = 'ecommerce-v1';
   copyTitle = '';
@@ -45,6 +62,26 @@ export class CopiesImportComponent implements OnDestroy {
   private readonly apiBaseUrl = 'http://localhost:8080/api/copies-import';
   private elapsedTimer?: ReturnType<typeof setInterval>;
   private progressTimer?: ReturnType<typeof setInterval>;
+
+  ngOnInit(): void {
+    const routeId = this.route.snapshot.paramMap.get('id');
+    if (!routeId) return;
+
+    this.productId = Number(routeId);
+    this.isLoadingProduct = true;
+    this.http.get<ProductDetailsResponse>(`${this.productsApiUrl}/${this.productId}`).subscribe({
+      next: product => {
+        this.productName = product.name;
+        this.productCategory = product.category;
+        this.productChannel = product.channel;
+        this.isLoadingProduct = false;
+      },
+      error: () => {
+        this.productLoadError = '無法載入商品資料，請確認後端服務與商品 ID。';
+        this.isLoadingProduct = false;
+      }
+    });
+  }
 
   selectTab(tab: 'template' | 'import'): void {
     this.cancelGeneration();
@@ -216,7 +253,9 @@ export class CopiesImportComponent implements OnDestroy {
     const formData = new FormData();
     formData.append('file', file);
 
-    const response = await fetch(`${this.apiBaseUrl}/file`, {
+    const fileUrl = new URL(`${this.apiBaseUrl}/file`);
+    if (this.productId !== null) fileUrl.searchParams.set('productId', String(this.productId));
+    const response = await fetch(fileUrl, {
       method: 'POST',
       body: formData
     });
@@ -297,7 +336,9 @@ export class CopiesImportComponent implements OnDestroy {
         const batchForm = new FormData();
         this.batchFiles.forEach(file => batchForm.append('files', file, file.name));
 
-        const batchResponse = await fetch(`${this.apiBaseUrl}/batch`, {
+        const batchUrl = new URL(`${this.apiBaseUrl}/batch`);
+        if (this.productId !== null) batchUrl.searchParams.set('productId', String(this.productId));
+        const batchResponse = await fetch(batchUrl, {
           method: 'POST',
           body: batchForm
         });
@@ -326,7 +367,7 @@ export class CopiesImportComponent implements OnDestroy {
       const response = await fetch(`${this.apiBaseUrl}/text`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ ...payload, productId: this.productId })
       });
       const result = await this.readResponse<CopyReviewResponse>(response);
 

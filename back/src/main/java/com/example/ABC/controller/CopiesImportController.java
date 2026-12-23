@@ -7,9 +7,16 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.example.ABC.entity.Copy;
+import com.example.ABC.entity.CopyVersion;
+import com.example.ABC.entity.Product;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.transaction.Transactional;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -18,6 +25,41 @@ import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 public class CopiesImportController {
+
+    private final EntityManager entityManager;
+
+    public CopiesImportController(EntityManager entityManager) {
+        this.entityManager = entityManager;
+    }
+
+    /** 回傳文案主紀錄與目前版本，供「我的文案」頁面顯示。 */
+    @GetMapping(path = "/api/copies", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Transactional
+    public ResponseEntity<List<CopyListResponse>> listCopies() {
+        List<Copy> copies = entityManager.createQuery(
+                "select c from Copy c join fetch c.product order by c.id desc", Copy.class)
+            .getResultList();
+
+        List<CopyListResponse> results = new ArrayList<>();
+        for (Copy copy : copies) {
+            CopyVersion version = entityManager.createQuery(
+                    "select v from CopyVersion v where v.copy.id = :copyId "
+                        + "and v.versionNo = :versionNo", CopyVersion.class)
+                .setParameter("copyId", copy.getId())
+                .setParameter("versionNo", copy.getCurrentVersion())
+                .getResultStream()
+                .findFirst()
+                .orElse(null);
+            results.add(new CopyListResponse(
+                copy.getId(), copy.getProduct().getName(), copy.getStatus(), copy.getCurrentVersion(),
+                version == null ? null : version.getTitle(),
+                version == null || version.getBullets() == null ? List.of() : version.getBullets(),
+                version == null ? null : version.getDescription(),
+                version == null ? null : version.getCreatedAt()
+            ));
+        }
+        return ResponseEntity.ok(results);
+    }
 
     private static final Pattern FIELD_PATTERN = Pattern.compile(
         "^(標題|賣點\\s*[1-3]|描述)\\s*[:：]\\s*(.*)$"
@@ -29,6 +71,7 @@ public class CopiesImportController {
         consumes = MediaType.APPLICATION_JSON_VALUE,
         produces = MediaType.APPLICATION_JSON_VALUE
     )
+    @Transactional
     public ResponseEntity<?> importText(@RequestBody CopyImportRequest request) {
         if (request == null) {
             return ResponseEntity.badRequest().body(new ErrorResponse("請提供文案資料"));
@@ -46,8 +89,14 @@ public class CopiesImportController {
                 .body(new ErrorResponse("請填寫必要欄位：" + missing));
         }
 
-        // 目前僅回傳欄位資料；此處尚未執行檢核或寫入資料庫。
-        return ResponseEntity.ok(data);
+        try {
+            Copy copy = createImportedCopy(request.productId());
+            CopyVersion version = createCopyVersion(copy, data);
+            return ResponseEntity.ok(new CopyImportSavedResponse(
+                copy.getId(), version.getId(), copy.getCurrentVersion(), data));
+        } catch (EntityNotFoundException exception) {
+            return ResponseEntity.badRequest().body(new ErrorResponse(exception.getMessage()));
+        }
     }
 
     /** 接收 TXT 檔，在後端解析標題、賣點與描述後回傳前端。 */
@@ -56,7 +105,11 @@ public class CopiesImportController {
         consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
         produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public ResponseEntity<?> importFile(@RequestPart("file") MultipartFile file) throws IOException {
+    @Transactional
+    public ResponseEntity<?> importFile(
+        @RequestPart("file") MultipartFile file,
+        @RequestParam(value = "productId", required = false) Long productId
+    ) throws IOException {
         if (file == null || file.isEmpty()) {
             return ResponseEntity.badRequest().body(new ErrorResponse("請選擇檔案"));
         }
@@ -68,7 +121,19 @@ public class CopiesImportController {
         }
 
         String content = new String(file.getBytes(), StandardCharsets.UTF_8);
-        return ResponseEntity.ok(parseCopyText(content));
+        CopyImportData data = parseCopyText(content);
+        String missing = findMissingFields(data);
+        if (!missing.isEmpty()) {
+            return ResponseEntity.badRequest().body(new ErrorResponse("請填寫必要欄位：" + missing));
+        }
+        try {
+            Copy copy = createImportedCopy(productId);
+            CopyVersion version = createCopyVersion(copy, data);
+            return ResponseEntity.ok(new CopyImportSavedResponse(
+                copy.getId(), version.getId(), copy.getCurrentVersion(), data));
+        } catch (EntityNotFoundException exception) {
+            return ResponseEntity.badRequest().body(new ErrorResponse(exception.getMessage()));
+        }
     }
 
     /** 接收原始 TXT 與修改後的欄位，回傳更新後 TXT 內容。 */
@@ -116,12 +181,16 @@ public class CopiesImportController {
         consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
         produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public ResponseEntity<?> importBatch(@RequestParam("files") List<MultipartFile> files) throws IOException {
+    @Transactional
+    public ResponseEntity<?> importBatch(
+        @RequestParam("files") List<MultipartFile> files,
+        @RequestParam(value = "productId", required = false) Long productId
+    ) throws IOException {
         if (files == null || files.isEmpty()) {
             return ResponseEntity.badRequest().body(new ErrorResponse("請選擇至少一個 TXT 檔案"));
         }
 
-        List<CopyImportData> results = new ArrayList<>();
+        List<CopyImportSavedResponse> results = new ArrayList<>();
         for (MultipartFile file : files) {
             if (file == null || file.isEmpty()) {
                 return ResponseEntity.badRequest().body(new ErrorResponse("批次清單含有空檔案"));
@@ -134,10 +203,54 @@ public class CopiesImportController {
             }
 
             String content = new String(file.getBytes(), StandardCharsets.UTF_8);
-            results.add(parseCopyText(content));
+            CopyImportData data = parseCopyText(content);
+            String missing = findMissingFields(data);
+            if (!missing.isEmpty()) {
+                return ResponseEntity.badRequest()
+                    .body(new ErrorResponse(filename + " 缺少必要欄位：" + missing));
+            }
+            try {
+                Copy copy = createImportedCopy(productId);
+                CopyVersion version = createCopyVersion(copy, data);
+                results.add(new CopyImportSavedResponse(
+                    copy.getId(), version.getId(), copy.getCurrentVersion(), data));
+            } catch (EntityNotFoundException exception) {
+                return ResponseEntity.badRequest().body(new ErrorResponse(exception.getMessage()));
+            }
         }
 
         return ResponseEntity.ok(results);
+    }
+
+    private Copy createImportedCopy(Long productId) {
+        if (productId == null) {
+            throw new EntityNotFoundException("請提供商品 ID，才能建立文案紀錄");
+        }
+        Product product = entityManager.find(Product.class, productId);
+        if (product == null) {
+            throw new EntityNotFoundException("找不到商品 id=" + productId + "，無法建立文案紀錄");
+        }
+
+        Copy copy = new Copy();
+        copy.setProduct(product);
+        copy.setSource("IMPORTED");
+        copy.setStatus("SUBMITTED");
+        copy.setCurrentVersion(1);
+        entityManager.persist(copy);
+        entityManager.flush();
+        return copy;
+    }
+
+    private CopyVersion createCopyVersion(Copy copy, CopyImportData data) {
+        CopyVersion version = new CopyVersion();
+        version.setCopy(copy);
+        version.setVersionNo(copy.getCurrentVersion());
+        version.setTitle(data.title());
+        version.setBullets(data.sellingPoints());
+        version.setDescription(data.description());
+        entityManager.persist(version);
+        entityManager.flush();
+        return version;
     }
     private CopyImportData parseCopyText(String content) {
         String title = "";
@@ -236,11 +349,19 @@ public class CopiesImportController {
         return wrapped ? value.substring(1, value.length() - 1).trim() : value;
     }
 
-    public record CopyImportRequest(String title, List<String> sellingPoints, String description) { }
+    public record CopyImportRequest(String title, List<String> sellingPoints, String description, Long productId) { }
 
     public record CopyImportData(String title, List<String> sellingPoints, String description) { }
 
     public record CopyImportEditResponse(String fileName, String content, CopyImportData data) { }
+
+    public record CopyImportSavedResponse(
+        Long copyId, Long versionId, Integer currentVersion, CopyImportData data) { }
+
+    public record CopyListResponse(
+        Long id, String productName, String status, Integer currentVersion,
+        String title, List<String> sellingPoints, String description,
+        java.time.LocalDateTime updatedAt) { }
 
     public record ErrorResponse(String message) { }
 }

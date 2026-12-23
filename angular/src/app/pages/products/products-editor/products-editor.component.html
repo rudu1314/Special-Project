@@ -1,7 +1,7 @@
 <main class="products-page">
   <header class="page-header">
     <div>
-      <h1>新增商品</h1>
+      <h1>{{ productId === null ? '新增商品' : '編輯商品' }}</h1>
       <p>標 * 的欄位必填。賣點寫得越具體，生成的文案越貼近商品。</p>
     </div>
 
@@ -13,52 +13,55 @@
     </div>
   </header>
 
+  @if (isLoading) { <p>正在載入商品資料…</p> }
+  @if (errorMessage) { <p class="load-error" role="alert">{{ errorMessage }}</p> }
+
   <section class="basic-info">
     <h2>基本資料</h2>
 
-    <form class="product-form">
+    <form class="product-form" (submit)="$event.preventDefault()">
       <div class="form-row">
         <label class="field field-select">
           <span class="field-label">品類 <b>*</b></span>
-          <select required>
-            <option value="" selected disabled>品類</option>
-            <option value="food">食品</option>
-            <option value="beauty">美妝</option>
-            <option value="household">居家用品</option>
+          <select required name="category" [(ngModel)]="category">
+            <option value="" disabled>品類</option>
+            <option value="食品">食品</option>
+            <option value="美妝">美妝</option>
+            <option value="居家用品">居家用品</option>
           </select>
         </label>
 
         <label class="field field-select">
-          <select required aria-label="目標通路">
-            <option value="" selected disabled>目標通路 *</option>
-            <option value="ecommerce">電商</option>
-            <option value="retail">實體通路</option>
+          <select required aria-label="目標通路" name="channel" [(ngModel)]="channel">
+            <option value="" disabled>目標通路 *</option>
+            <option value="電商">電商</option>
+            <option value="實體通路">實體通路</option>
           </select>
           <small>選項來自這個品類啟用中的文案模板</small>
         </label>
       </div>
 
       <div class="field-group">
-        <input id="product-name" type="text" maxlength="100" required placeholder=" " />
+        <input id="product-name" name="productName" type="text" maxlength="100" required placeholder=" " [(ngModel)]="productName" />
         <label for="product-name">品名 <b>*</b></label>
-        <span class="character-count">0 / 100</span>
+        <span class="character-count">{{ productName.length }} / 100</span>
       </div>
 
       <div class="form-row">
         <div class="field-group">
-          <input id="product-spec" type="text" placeholder=" " />
+          <input id="product-spec" name="spec" type="text" placeholder=" " [(ngModel)]="spec" />
           <label for="product-spec">規格（容量、重量）</label>
           <small>例如：600ml、12 包入</small>
         </div>
 
         <div class="field-group">
-          <input id="product-origin" type="text" placeholder=" " />
+          <input id="product-origin" name="origin" type="text" placeholder=" " [(ngModel)]="origin" />
           <label for="product-origin">產地</label>
         </div>
       </div>
 
       <div class="field-group textarea-group">
-        <textarea id="product-ingredients" rows="4" placeholder=" "></textarea>
+        <textarea id="product-ingredients" name="ingredients" rows="4" placeholder=" " [(ngModel)]="ingredients"></textarea>
         <label for="product-ingredients">成分</label>
       </div>
     </form>
@@ -106,8 +109,8 @@
 
   <div style="display: flex;">
     <div>
-      <button class="edit-button" type="button" (click)="saveProduct()">
-        儲存
+      <button class="edit-button" type="button" (click)="saveProduct()" [disabled]="isLoading || isSaving">
+        {{ isSaving ? '儲存中…' : '儲存' }}
       </button>
     </div>
     <div>
@@ -121,9 +124,9 @@
   <section class="save-success" role="status">
     <span class="success-icon" aria-hidden="true">✓</span>
     <div>
-      <strong>商品「台南青仁黑豆茶」已儲存</strong>
+      <strong>商品「{{ productName || '未命名' }}」已儲存</strong>
       <p>下一步：替這個商品建立文案。</p>
-      <button class="create-copy-button" type="button" routerLink="/copies-import">
+      <button class="create-copy-button" type="button" [routerLink]="['/copies', productId, 'import']">
         ✨ 用模板生成文案
       </button>
     </div>

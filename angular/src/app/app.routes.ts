@@ -10,6 +10,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/products/products-list/products-list.component').then(m => m.ProductsListComponent)
   },
   {
+    path: 'products/:id/editor',
+    loadComponent: () => import('./pages/products/products-editor/products-editor.component').then(m => m.ProductsEditorComponent)
+  },
+  {
     path: 'products-editor',
     loadComponent: () => import('./pages/products/products-editor/products-editor.component').then(m => m.ProductsEditorComponent)
   },
@@ -18,8 +22,16 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/copies/copies-detail/copies-detail.component').then(m => m.CopiesDetailComponent)
   },
   {
+    path: 'copies/:id/create',
+    loadComponent: () => import('./pages/copies/copies-create/copies-create.component').then(m => m.CopiesCreateComponent)
+  },
+  {
     path: 'copies-create',
     loadComponent: () => import('./pages/copies/copies-create/copies-create.component').then(m => m.CopiesCreateComponent)
+  },
+  {
+    path: 'copies/:id/import',
+    loadComponent: () => import('./pages/copies/copies-import/copies-import.component').then(m => m.CopiesImportComponent)
   },
   {
     path: 'copies-import',
