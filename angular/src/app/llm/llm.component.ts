@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 
 type RiskLevel = 'HIGH' | 'MEDIUM' | 'HINT';
 type Field = 'TITLE' | 'BULLET' | 'DESCRIPTION';
@@ -50,6 +51,9 @@ interface CategoryOption {
   styleUrl: './llm.component.scss',
 })
 export class LlmComponent implements OnInit {
+  constructor(private readonly route: ActivatedRoute) {}
+
+  private incomingCopyId: number | null = null;
   title = '天然酵素飲';
   bulletsText = '幫助排毒，身體更輕盈\n清爽酸甜，餐後一杯剛剛好';
   description = '每天一杯，有助降血壓，適合忙碌的上班族。';
@@ -90,7 +94,33 @@ export class LlmComponent implements OnInit {
   };
 
   ngOnInit(): void {
+    const id = Number(this.route.snapshot.queryParamMap.get('copyId'));
+    if (Number.isSafeInteger(id) && id > 0) {
+      this.incomingCopyId = id;
+      this.title = '';
+      this.bulletsText = '';
+      this.description = '';
+      void this.loadIncomingCopy(id);
+    }
     void this.loadCategories();
+  }
+
+  private async loadIncomingCopy(id: number): Promise<void> {
+    this.status = '正在載入文案……';
+    try {
+      const response = await fetch(`/backend/copies/${id}/current-version`);
+      if (!response.ok) throw new Error(`載入文案失敗（HTTP ${response.status}）`);
+      const copy = await response.json() as {
+        title: string; bullets: string[] | null; description: string;
+      };
+      this.title = copy.title;
+      this.bulletsText = (copy.bullets ?? []).join('\n');
+      this.description = copy.description;
+      this.status = '文案已載入，請確認商品類別後開始檢核。';
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : '載入文案失敗。';
+      this.status = '無法載入文案。';
+    }
   }
 
   get selectedCategory(): CategoryOption | undefined {
@@ -107,7 +137,8 @@ export class LlmComponent implements OnInit {
       if (!response.ok) throw new Error('無法讀取商品類別');
       this.categories = data as CategoryOption[];
       const food = this.categories.find((category) => category.code === 'FOOD');
-      this.selectedCategoryId = food?.id ?? this.categories[0]?.id ?? null;
+      this.selectedCategoryId = this.incomingCopyId !== null
+        ? null : food?.id ?? this.categories[0]?.id ?? null;
       const selected = this.selectedCategory;
       if (this.categories.length === 0)
         this.categoryStatus = '資料庫尚未建立商品類別。';

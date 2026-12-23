@@ -37,7 +37,10 @@ public class SecurityConfig {
                 			    "/api/copies",
                 			    "/api/copies/**",
                 			    "/api/v1/**",
-                			    "/api/copies-import/**"
+                			    "/api/copies-import/**",
+                			    "/copies/**",
+                			    "/templates/**",
+                			    "/products"
                 			).permitAll()
                         .anyRequest().authenticated())
                 .build();
