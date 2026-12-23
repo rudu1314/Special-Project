@@ -1,5 +1,5 @@
-import { Component, OnDestroy, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 interface CopyImportData {
   title: string;
@@ -26,6 +26,14 @@ interface CopyImportEditResponse {
 })
 export class CopiesImportComponent implements OnDestroy {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  productId: number | null = null;
+
+  ngOnInit(): void {
+    const id = this.route.snapshot.queryParamMap.get('productId');
+    this.productId = id ? Number(id) : null;
+  }
   activeTab: 'template' | 'import' = 'template';
   selectedTemplate = 'ecommerce-v1';
   copyTitle = '';
@@ -43,6 +51,29 @@ export class CopiesImportComponent implements OnDestroy {
   batchFileMessages: Record<string, string> = {};
 
   private readonly apiBaseUrl = 'http://localhost:8080/api/copies-import';
+  private readonly copiesApiUrl = 'http://localhost:8080/copies';
+
+private async saveCopyToBackend(data: CopyImportData): Promise<void> {
+  if (!this.productId) {
+    throw new Error('找不到商品 ID，請先從商品頁選擇商品');
+  }
+
+  const response = await fetch(this.copiesApiUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      productId: this.productId,
+      source: 'IMPORT',
+      title: data.title,
+      bullets: data.sellingPoints,
+      description: data.description
+    })
+  });
+
+  await this.readResponse(response);
+}
   private elapsedTimer?: ReturnType<typeof setInterval>;
   private progressTimer?: ReturnType<typeof setInterval>;
 
@@ -213,19 +244,71 @@ export class CopiesImportComponent implements OnDestroy {
   }
 
   private async parseCopyFile(file: File): Promise<CopyImportData> {
-    const formData = new FormData();
-    formData.append('file', file);
+  const content = await file.text();
 
-    const response = await fetch(`${this.apiBaseUrl}/file`, {
-      method: 'POST',
-      body: formData
-    });
-    const result = await this.readResponse<CopyImportData>(response);
-    if (!Array.isArray(result.sellingPoints)) {
-      throw new Error('後端回應格式不正確，需包含 sellingPoints 陣列');
+  const lines = content
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n/g, '\n')
+    .split('\n');
+
+  // 取得文案標題
+  const titleLine = lines.find(line =>
+    /^文案標題\s*[:：]/.test(line.trim())
+  );
+
+  const title = titleLine
+    ? titleLine.trim().replace(/^文案標題\s*[:：]\s*/, '')
+    : '';
+
+  // 取得三點賣點
+  const sellingPoints = ['', '', ''];
+
+  const bulletStart = lines.findIndex(line =>
+    /^三點賣點\s*[:：]?\s*$/.test(line.trim())
+  );
+
+  if (bulletStart >= 0) {
+    for (let i = bulletStart + 1; i < lines.length; i++) {
+      const line = lines[i].trim();
+
+      if (/^商品描述\s*[:：]/.test(line)) break;
+
+      const match = line.match(/^([1-3])[.、．]\s*(.*)$/);
+
+      if (match) {
+        sellingPoints[Number(match[1]) - 1] = match[2].trim();
+      }
     }
-    return result;
   }
+
+  // 取得商品描述
+  const descriptionStart = lines.findIndex(line =>
+    /^商品描述\s*[:：]/.test(line.trim())
+  );
+
+  let description = '';
+
+  if (descriptionStart >= 0) {
+    const firstLine = lines[descriptionStart]
+      .trim()
+      .replace(/^商品描述\s*[:：]\s*/, '');
+
+    const descriptionLines = [firstLine];
+
+    for (let i = descriptionStart + 1; i < lines.length; i++) {
+      if (/^免責聲明\s*[:：]/.test(lines[i].trim())) break;
+      descriptionLines.push(lines[i]);
+    }
+
+    description = descriptionLines.join('\n').trim();
+  }
+
+  return {
+    title,
+    sellingPoints,
+    description
+  };
+}
 
   async importCopyFile(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
@@ -270,75 +353,117 @@ export class CopiesImportComponent implements OnDestroy {
   }
 
   async submitForReview(): Promise<void> {
-    this.importMessage = '';
+  this.importMessage = '';
 
-    let payload: CopyImportData = {
-      title: this.copyTitle.trim(),
-      sellingPoints: this.sellingPoints.map(point => point.trim()),
-      description: this.description.trim()
-    };
+  if (!this.productId) {
+    this.importMessage = '找不到商品 ID，請先回到商品頁選擇商品';
+    return;
+  }
 
-    const activeBatchFile = this.batchFiles.find(file => this.getBatchFileKey(file) === this.activeBatchFileKey);
-    if (activeBatchFile && this.isBatchFileDirty(activeBatchFile)) {
-      this.importMessage = '請先保存目前修改，再進行檢核';
+  const payload: CopyImportData = {
+    title: this.copyTitle.trim(),
+    sellingPoints: this.sellingPoints.map(point => point.trim()),
+    description: this.description.trim()
+  };
+
+  const activeBatchFile = this.batchFiles.find(
+    file => this.getBatchFileKey(file) === this.activeBatchFileKey
+  );
+
+  if (activeBatchFile && this.isBatchFileDirty(activeBatchFile)) {
+    this.importMessage = '請先保存目前修改，再進行檢核';
+    return;
+  }
+
+  this.isGenerating = true;
+  this.elapsedSeconds = 0;
+  this.progress = 4;
+
+  this.elapsedTimer = setInterval(() => this.elapsedSeconds += 1, 1000);
+  this.progressTimer = setInterval(() => {
+    this.progress = Math.min(this.progress + 1.5, 92);
+  }, 300);
+
+  try {
+    // 批次匯入
+    if (this.batchFiles.length > 0) {
+      const batchForm = new FormData();
+
+      this.batchFiles.forEach(file => {
+        batchForm.append('files', file, file.name);
+      });
+
+      const batchResponse = await fetch(`${this.apiBaseUrl}/batch`, {
+        method: 'POST',
+        body: batchForm
+      });
+
+      const batchData = await this.readResponse<CopyImportData[]>(batchResponse);
+
+      if (!Array.isArray(batchData)) {
+        throw new Error('批次匯入 API 回應格式不正確');
+      }
+
+      // 將每一份文案真正儲存到資料庫
+      for (const data of batchData) {
+        await this.saveCopyToBackend(data);
+      }
+
+      this.cancelGeneration();
+      this.importMessage = `成功匯入並儲存 ${batchData.length} 份文案`;
+
+      await this.router.navigateByUrl('/copies');
       return;
     }
 
-    this.isGenerating = true;
-    this.elapsedSeconds = 0;
-    this.progress = 4;
-    this.elapsedTimer = setInterval(() => this.elapsedSeconds += 1, 1000);
-    this.progressTimer = setInterval(() => {
-      this.progress = Math.min(this.progress + 1.5, 92);
-    }, 300);
+    // 單筆匯入
+    const missing: string[] = [];
 
-    try {
-      if (this.batchFiles.length > 0) {
-        const batchForm = new FormData();
-        this.batchFiles.forEach(file => batchForm.append('files', file, file.name));
+    if (!payload.title) missing.push('標題');
 
-        const batchResponse = await fetch(`${this.apiBaseUrl}/batch`, {
-          method: 'POST',
-          body: batchForm
-        });
-        const batchData = await this.readResponse<CopyImportData[]>(batchResponse);
-        if (!Array.isArray(batchData)) {
-          throw new Error('批次匯入 API 回應格式不正確');
-        }
+    payload.sellingPoints.forEach((point, index) => {
+      if (!point) missing.push(`賣點 ${index + 1}`);
+    });
 
-        sessionStorage.setItem('pendingCopiesImport', JSON.stringify(batchData));
-        await this.router.navigateByUrl('/copies');
-        return;
-      }
+    if (!payload.description) missing.push('描述');
 
-      const missing: string[] = [];
-      if (!payload.title) missing.push('標題');
-      payload.sellingPoints.forEach((point, index) => {
-        if (!point) missing.push(`賣點 ${index + 1}`);
-      });
-      if (!payload.description) missing.push('描述');
-      if (missing.length) {
-        this.importMessage = `請先填寫：${missing.join('、')}`;
-        this.cancelGeneration();
-        return;
-      }
-
-      const response = await fetch(`${this.apiBaseUrl}/text`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const result = await this.readResponse<CopyReviewResponse>(response);
-
-      sessionStorage.setItem('pendingCopiesImport', JSON.stringify([{ ...payload, ...result }]));
-      await this.router.navigateByUrl('/copies');
-    } catch (error) {
-      this.importMessage = error instanceof Error
-        ? error.message
-        : '送出檢核失敗，請確認後端服務與 API 回應格式';
+    if (missing.length) {
+      this.importMessage = `請先填寫：${missing.join('、')}`;
       this.cancelGeneration();
+      return;
     }
+
+    const response = await fetch(`${this.apiBaseUrl}/text`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await this.readResponse<CopyReviewResponse>(response);
+
+    const copyData: CopyImportData = {
+      ...payload,
+      ...result
+    };
+
+    // 真正建立資料庫中的文案
+    await this.saveCopyToBackend(copyData);
+
+    this.cancelGeneration();
+    this.importMessage = '文案已成功儲存';
+
+    await this.router.navigateByUrl('/copies');
+
+  } catch (error) {
+    this.importMessage = error instanceof Error
+      ? error.message
+      : '送出檢核失敗，請確認後端服務與 API 回應格式';
+
+    this.cancelGeneration();
   }
+}
 
   private async readResponse<T>(response: Response): Promise<T> {
     const result = await response.json().catch(() => ({}));

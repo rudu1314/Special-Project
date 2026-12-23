@@ -1,57 +1,182 @@
+
 <main class="history-page">
   <header class="history-header">
     <div>
       <h1>版本紀錄</h1>
-      <p>勾選兩個版本並排比較，看每次修改後風險有沒有降下來。</p>
+      <p>勾選兩個版本並排比較，看每次修改後的內容差異。</p>
     </div>
-    <button class="back-button" type="button" routerLink="/copies-create"><span aria-hidden="true">←</span> 回文案</button>
+    <button class="back-button" type="button" routerLink="/copies">
+      <span aria-hidden="true">←</span> 回文案
+    </button>
   </header>
+    <!-- 選擇商品文案 -->
+  <section class="copy-selector">
+    <label for="copySelect">選擇商品文案</label>
 
-  <section class="version-table-card" aria-label="版本列表">
-    <div class="version-table-scroll">
-      <table class="version-table">
-        <thead><tr><th scope="col">比較</th><th scope="col">版本</th><th scope="col">建立時間</th><th scope="col">風險</th></tr></thead>
-        <tbody>
-          @for (version of versions; track version.id) {
-            <tr [class.selected-row]="isSelected(version.id)">
-              <td><input type="checkbox" [checked]="isSelected(version.id)" [attr.aria-label]="'比較第 ' + version.id + ' 版'" (change)="toggleVersion(version.id)" /></td>
-              <td class="version-name">第 {{ version.id }} 版 @if (version.id === currentVersion) { <span class="current-label">目前版本</span> }</td>
-              <td>{{ version.createdAt }}</td>
-              <td>
-                @if (version.passed) {
-                  <span class="risk-badge risk-pass"><span>✓</span> 通過</span>
-                } @else {
-                  <div class="risk-list">
-                    <span class="risk-badge risk-high"><span>!</span> 高風險 {{ version.high }}</span>
-                    <span class="risk-badge risk-medium"><span>▲</span> 中風險 {{ version.medium }}</span>
-                    <span class="risk-badge risk-hint"><span>●</span> 提示 {{ version.hints }}</span>
-                  </div>
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  @if (selectedVersions.length === 2) {
-    <section class="comparison-grid" aria-label="版本內容比較">
-      @for (version of selectedVersionDetails; track version.id; let i = $index) {
-        <article class="comparison-card">
-          <header class="comparison-heading">
-            <div><span class="compare-label" [class.new-label]="i === 1">{{ i === 0 ? '較舊' : '較新' }}</span><h2>第 {{ version.id }} 版</h2></div>
-            <time>{{ version.createdAt }}</time>
-          </header>
-          <div class="comparison-copy">
-            <p>{{ version.title }}</p>
-            @for (point of version.points; track $index) { <p>{{ point }}</p> }
-            <p>{{ version.description }}</p>
-          </div>
-        </article>
+    <select
+      id="copySelect"
+      [value]="copyId ?? ''"
+      (change)="selectCopy(+$any($event.target).value)"
+    >
+      @for (copy of copyOptions; track copy.id) {
+        <option [value]="copy.id">
+          {{ copy.productName }}－{{ copy.title }}
+        </option>
       }
-    </section>
-  } @else {
-    <p class="selection-hint">請選擇兩個版本以進行比較。</p>
+    </select>
+  </section>
+  @if (loading) {
+    <p class="selection-hint">正在載入版本紀錄...</p>
   }
+
+  @if (errorMessage) {
+    <p class="selection-hint">{{ errorMessage }}</p>
+  }
+
+  @if (!loading && !errorMessage) {
+    <section class="version-table-card" aria-label="版本列表">
+      <div class="version-table-scroll">
+        <table class="version-table">
+          <thead>
+            <tr>
+              <th scope="col">比較</th>
+              <th scope="col">版本</th>
+              <th scope="col">建立時間</th>
+              <th scope="col">內容狀態</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (version of versions; track version.id) {
+              <tr [class.selected-row]="isSelected(version.id)">
+                <td>
+                  <input
+                    type="checkbox"
+                    [checked]="isSelected(version.id)"
+                    [attr.aria-label]="'比較第 ' + version.id + ' 版'"
+                    (change)="toggleVersion(version.id)"
+                  />
+                </td>
+
+                <td class="version-name">
+                  第 {{ version.id }} 版
+
+                  @if (version.id === currentVersion) {
+                    <span class="current-label">目前版本</span>
+                  }
+                </td>
+
+                <td>
+                  {{ version.createdAt | date:'yyyy/MM/dd HH:mm' }}
+                </td>
+
+                <td>
+                  <span class="risk-badge">
+                    已儲存
+                  </span>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4">目前沒有版本紀錄。</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    @if (selectedVersions.length === 2) {
+      <section class="comparison-grid" aria-label="版本內容比較">
+        @for (version of selectedVersionDetails; track version.id; let i = $index) {
+          <article class="comparison-card">
+            <header class="comparison-heading">
+              <div>
+                <span
+                  class="compare-label"
+                  [class.new-label]="i === 1"
+                >
+                  {{ i === 0 ? '較舊' : '較新' }}
+                </span>
+                <h2>第 {{ version.id }} 版</h2>
+              </div>
+
+              <time>
+                {{ version.createdAt | date:'yyyy/MM/dd HH:mm' }}
+              </time>
+            </header>
+
+            <div class="comparison-copy">
+              <p>{{ version.title }}</p>
+
+              @for (point of version.points; track $index) {
+                <p>{{ point }}</p>
+              }
+
+              <p>{{ version.description }}</p>
+            </div>
+          </article>
+        }
+      </section>
+    } @else {
+      <p class="selection-hint">
+        請選擇兩個版本以進行比較。
+      </p>
+    }
+  }
+
+  <!-- 審核紀錄 -->
+  <section class="review-history-section" aria-label="審核紀錄">
+    <header class="review-history-header">
+      <div>
+        <h2>審核紀錄</h2>
+        <p>查看主管對這份文案的審核結果與意見。</p>
+      </div>
+    </header>
+
+    @if (reviewLoading) {
+      <p class="selection-hint">正在載入審核紀錄...</p>
+    }
+
+    @if (reviewErrorMessage) {
+      <p class="selection-hint">{{ reviewErrorMessage }}</p>
+    }
+
+    @if (!reviewLoading && !reviewErrorMessage) {
+      <div class="review-history-list">
+        @for (log of reviewLogs; track log.id) {
+          <article class="review-history-card">
+
+            <div class="review-history-card-header">
+              <span
+                class="review-result"
+                [class.approved]="log.action === 'APPROVE'"
+                [class.rejected]="log.action === 'REJECT'"
+              >
+                {{ log.action === 'APPROVE' ? '審核通過' :
+                   log.action === 'REJECT' ? '退回修改' : log.action }}
+              </span>
+
+              <time>
+                {{ log.createdAt | date:'yyyy/MM/dd HH:mm' }}
+              </time>
+            </div>
+
+            <div class="reviewer-info">
+              <strong>{{ log.reviewerName || '未知審核者' }}</strong>
+              <span>{{ log.reviewerEmail || '' }}</span>
+            </div>
+
+            <div class="review-comment">
+              <strong>審核意見</strong>
+              <p>{{ log.comment || '沒有留下審核意見。' }}</p>
+            </div>
+
+          </article>
+        } @empty {
+          <p class="selection-hint">目前沒有審核紀錄。</p>
+        }
+      </div>
+    }
+  </section>
 </main>

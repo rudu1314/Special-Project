@@ -58,12 +58,12 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'review-detail',
-    loadComponent: () =>
-      import('./pages/review/review-detail/review-detail.component').then(
-        (m) => m.ReviewDetailComponent,
-      ),
-  },
+  path: 'review-detail/:id',
+  loadComponent: () =>
+    import('./pages/review/review-detail/review-detail.component').then(
+      (m) => m.ReviewDetailComponent,
+    ),
+},
   {
     path: 'category',
     loadComponent: () =>

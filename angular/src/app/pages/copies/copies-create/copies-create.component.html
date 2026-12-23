@@ -3,15 +3,26 @@
     <div>
       <h1>台南青仁黑豆茶</h1>
       <div class="copy-meta">
-        <span class="checked-badge"><span aria-hidden="true">▣</span> 已檢核</span>
+        <span class="checked-badge">
+        <span aria-hidden="true">▣</span>
+        {{ copyStatus === 'DRAFT' ? '草稿' :
+          copyStatus === 'CHECKED' ? '已檢核' :
+          copyStatus === 'SUBMITTED' ? '待審核' :
+          copyStatus === 'REJECTED' ? '已退回' : copyStatus }}
+        </span>
         <span>第 {{ version }} 版</span>
         <span class="meta-dot" aria-hidden="true">・</span>
         <span>匯入</span>
       </div>
     </div>
-    <button class="history-button" type="button" routerLink="/copies-history">
-      <span aria-hidden="true">◴</span> 版本紀錄
-    </button>
+   <button
+  class="history-button"
+  type="button"
+  [routerLink]="['/copies-history']"
+  [queryParams]="{ copyId: copyId ?? editCopyId }"
+  [disabled]="copyId === null && editCopyId === null">
+  <span aria-hidden="true">◴</span> 版本紀錄
+</button>
   </header>
 
   <div class="create-layout">
@@ -20,10 +31,16 @@
         <div class="source-heading">
           <h2>原文</h2>
           <div class="risk-summary" aria-label="檢核摘要">
-            <span class="risk-badge risk-high"><span>!</span> 高風險 2</span>
-            <span class="risk-badge risk-medium"><span>▲</span> 中風險 {{ isEditing ? 2 : 3 }}</span>
-            <span class="risk-badge risk-hint"><span>●</span> 提示 {{ isEditing ? 1 : 2 }}</span>
-          </div>
+          <span class="risk-badge risk-high">
+            <span>!</span> 高風險 {{ highRiskCount }}
+          </span>
+          <span class="risk-badge risk-medium">
+            <span>▲</span> 中風險 {{ mediumRiskCount }}
+          </span>
+          <span class="risk-badge risk-hint">
+            <span>●</span> 提示 {{ lowRiskCount }}
+          </span>
+        </div>
         </div>
 
         @if (isEditing) {
@@ -113,6 +130,37 @@
         @if (issues.length === 0) {
           <p class="all-clear">檢核問題已處理完成。</p>
         }
+        <div class="compliance-actions">
+
+  <button
+    class="outline-button"
+    type="button"
+    (click)="checkCompliance()"
+    [disabled]="copyId === null || isEditing || checking || submitting">
+    {{ checking ? '檢核中...' : '法規檢核' }}
+  </button>
+
+  @if (copyStatus === 'CHECKED') {
+    <button
+      class="outline-button"
+      type="button"
+      (click)="submitForReview()"
+      [disabled]="submitting || checking">
+      {{ submitting ? '送出中...' : '送出主管審核' }}
+    </button>
+  }
+
+  @if (copyStatus === 'DRAFT' && highRiskCount > 0) {
+    <p class="check-warning">
+      尚有高風險項目，請修改文案後重新檢核。
+    </p>
+  }
+
+  @if (copyStatus === 'SUBMITTED') {
+    <p class="check-success">文案已送出，等待主管審核。</p>
+  }
+
+  </div>
       </section>
     </aside>
   </div>
