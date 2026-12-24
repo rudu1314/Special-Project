@@ -15,6 +15,7 @@ import com.example.ABC.copywriting.Dto.CopyTemplateResponse;
 import com.example.ABC.copywriting.Dto.CreateCopyTemplateRequest;
 import com.example.ABC.copywriting.Dto.UpdateCopyTemplateRequest;
 import com.example.ABC.copywriting.Service.CopyTemplateManagementService;
+import com.example.ABC.dto.CopyTemplateVersionResponse;
 
 @RestController
 @RequestMapping("/templates")
@@ -48,5 +49,11 @@ public class CopyTemplateController {
             @PathVariable("templateId") Long templateId,
             @RequestBody UpdateCopyTemplateRequest request) {
         return copyTemplateManagementService.updateTemplate(templateId, request);
+    }
+    
+    @GetMapping("/{templateId}/versions")
+    public List<CopyTemplateVersionResponse> getTemplateVersions(
+            @PathVariable("templateId") Long templateId) {
+        return copyTemplateManagementService.getTemplateVersions(templateId);
     }
 }

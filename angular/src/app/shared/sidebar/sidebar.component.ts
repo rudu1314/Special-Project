@@ -13,5 +13,9 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   styleUrl: './sidebar.component.scss'
 })
 export class SidebarComponent {
+  collapsed = false;
 
+  toggle(): void {
+    this.collapsed = !this.collapsed;
+  }
 }

@@ -1,3 +1,4 @@
+
 <main class="products-page">
   <header class="page-header">
     <div>
@@ -13,6 +14,20 @@
 
   <div class="table-card">
     <div class="table-scroll">
+
+      @if (loading) {
+        <p>商品資料載入中...</p>
+      }
+
+      @if (errorMessage) {
+        <p class="rejection-error" role="alert">
+          {{ errorMessage }}
+        </p>
+        <button class="edit-button" type="button" (click)="loadProducts()">
+          重新載入
+        </button>
+      }
+
       <table class="product-table">
         <thead>
           <tr>
@@ -24,32 +39,61 @@
             <th aria-label="操作"></th>
           </tr>
         </thead>
+
         <tbody>
-          <tr>
-            <td class="product-name">雙韻綠茶</td>
-            <td><span class="badge"><span class="badge-icon">◈</span>食品</span></td>
-            <td><span class="badge"><span class="badge-icon">▤</span>電商</span></td>
-            <td>採購小王</td>
-            <td>2026/12/01 17:00</td>
-            <td class="actions">
-              <button class="add-button" type="button">
-                <span aria-hidden="true">✎</span>
-                編輯
-              </button>
-              <button class="add-button" type="button">
-                <span aria-hidden="true">▣</span>
-                新增文案
-              </button>
-            </td>
-          </tr>
+          @for (product of products; track product.id) {
+            <tr>
+              <td class="product-name">
+                {{ product.name }}
+              </td>
+
+              <td>
+                <span class="badge">
+                  <span class="badge-icon">◈</span>
+                  {{ product.categoryName }}
+                </span>
+              </td>
+
+              <td>
+                <span class="badge">
+                  <span class="badge-icon">▤</span>
+                  {{ getChannelName(product.channel) }}
+                </span>
+              </td>
+
+              <td>{{ product.createdByName }}</td>
+
+              <td>{{ product.updatedAt ? (product.updatedAt | date: 'yyyy/MM/dd HH:mm') : '—' }}</td>
+
+              <td class="actions">
+                <button class="add-button" type="button" disabled>
+                  <span aria-hidden="true">✎</span>
+                  編輯
+                </button>
+
+                <button
+                  class="add-button"
+                  type="button"
+                  (click)="createCopy(product.id)">
+                  <span aria-hidden="true">▣</span>
+                  新增文案
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            @if (!loading && !errorMessage) {
+              <tr>
+                <td colspan="6">目前沒有商品資料（資料庫尚無商品，請點右上「新增商品」建立）</td>
+              </tr>
+            }
+          }
         </tbody>
       </table>
 
       <div class="pagination">
-        <span>第 1－1 筆，共 1 筆</span>
-        <button type="button" aria-label="上一頁">‹</button>
-        <button type="button" aria-label="下一頁">›</button>
+        <span>共 {{ products.length }} 筆商品</span>
       </div>
+
     </div>
   </div>
 </main>

@@ -288,6 +288,22 @@ textarea:focus {
     box-shadow: 0 0 0 4px rgba(36, 86, 214, .14)
 }
 
+.channel-select {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: 13px;
+    background: #fbfcff;
+    color: var(--ink);
+    font: inherit
+}
+
+.channel-select:focus {
+    outline: none;
+    border-color: var(--brand);
+    box-shadow: 0 0 0 4px rgba(36, 86, 214, .14)
+}
+
 .classify-category {
     padding: 10px 16px;
     border: 1px solid #b8c8e7;
@@ -814,6 +830,10 @@ mark.HINT {
     box-shadow: 0 24px 70px rgba(22, 33, 58, .35);
     color: var(--ink);
     font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif
+}
+
+.import-dialog:not([open]) {
+    display: none
 }
 
 .import-dialog::backdrop {
