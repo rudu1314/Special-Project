@@ -22,6 +22,11 @@ export interface LoginResponse {
   email: string;
   role: 'BUYER' | 'REVIEWER' | 'ADMIN';
 }
+export interface RegisterRequest {
+  name: string;
+  email: string;
+  password: string;
+}
 
 @Injectable({
   providedIn: 'root'
@@ -58,7 +63,13 @@ export class AuthService {
       })
     );
   }
-
+// 註冊
+register(request: RegisterRequest): Observable<LoginResponse> {
+  return this.http.post<LoginResponse>(
+    `${this.apiUrl}/register`,
+    request
+  );
+}
   // 取得 Token
   getToken(): string | null {
     return localStorage.getItem(this.tokenKey);
