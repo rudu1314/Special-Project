@@ -444,6 +444,14 @@ button {
 
 .enabled-toggle { display: flex; align-items: center; gap: 8px; margin: 16px 0; color: #45546a; font-size: 14px; }
 .enabled-toggle input { width: 16px; height: 16px; accent-color: #7536e8; }
+.rules-table td small { display: block; margin-top: 4px; color: #53657a; font-size: 12px; font-weight: 400; }
+.row-actions button + button { margin-left: 8px; }
+.message { padding: 10px 14px; border-radius: 8px; font-size: 14px; }
+.message.error { background: #fff0f0; color: #962b2b; }
+.message.success { background: #eaf7ef; color: #286544; }
+.message button { border: 0; background: transparent; color: inherit; text-decoration: underline; }
+.editor-modal textarea { display: block; width: 100%; min-height: 66px; margin-top: 6px; padding: 9px 11px; border: 1px solid #cbd2df; border-radius: 8px; font: inherit; resize: vertical; }
+.button:disabled, button:disabled { cursor: not-allowed; opacity: .55; }
 .editor-modal footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 
 @media (max-width: 900px) {

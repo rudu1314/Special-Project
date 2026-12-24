@@ -82,10 +82,15 @@ public class ReviewController {
     }
  // 員工查詢自己文案最近一次的退回理由
     @GetMapping("/{id}/rejection-reason")
-    public ResponseEntity<RejectionReasonResponse> getRejectionReason(
+    public ResponseEntity<?> getRejectionReason(
             @PathVariable("id") Long id,
             Authentication authentication) {
 
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getName())) {
+            return ResponseEntity.status(401).body("登入失效，請重新登入。");
+        }
         // 取得目前登入者的 Email
         String email = authentication.getName();
 

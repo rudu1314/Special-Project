@@ -69,6 +69,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/copies/*/export/**")
                         .authenticated()
 
+                        // FR-08
+                        .requestMatchers(HttpMethod.GET, "/api/v1/**")
+                        .hasAnyRole("REVIEWER", "ADMIN")
+
                         // 其他 API 都必須登入
                         .anyRequest().authenticated()
                 )

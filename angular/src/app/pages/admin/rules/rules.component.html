@@ -2,32 +2,42 @@
   <header class="page-header">
     <div>
       <h1>法規規則</h1>
-      <p>檢核文案時，符合規則的字句會依等級標色。</p>
+      <p>管理文案檢核使用的規則、風險等級與條文依據。</p>
     </div>
     <div class="header-actions">
       <label class="button button-outline upload-button">
         <span aria-hidden="true">⇧</span> CSV 匯入
-        <input type="file" accept=".csv,text/csv" (change)="onCsvSelected($event)">
+        <input type="file" accept=".csv,text/csv" [disabled]="busy || loading" (change)="onCsvSelected($event)">
       </label>
-      <button class="button button-primary" type="button" (click)="openNewRule()"><span aria-hidden="true">＋</span> 新增規則</button>
+      <button class="button button-primary" type="button" [disabled]="busy || loading || !categories.length" (click)="openNewRule()">＋ 新增規則</button>
     </div>
   </header>
 
   <details class="csv-help">
     <summary>CSV 格式說明</summary>
-    <p>請使用 UTF-8 CSV，欄位順序為：品類、比對內容、類型、等級、條文依據、狀態。首列標題會略過。</p>
+    <p>使用 UTF-8 CSV。標題依序為 ruleCode,categoryCode,matchType,pattern,riskLevel,legalBasis,reason,suggestion。類別使用代碼，類型使用 KEYWORD、REGEX、SEMANTIC，等級使用 ALLOW、HINT、MEDIUM、HIGH。匯入的規則預設啟用。</p>
   </details>
+
+  <p *ngIf="error && !showEditor" class="message error" role="alert">{{ error }} <button *ngIf="!busy" type="button" (click)="load()">重新整理</button></p>
+  <p *ngIf="notice" class="message success" role="status">{{ notice }}</p>
 
   <div class="toolbar">
     <label class="select-wrap">
       <span>品類</span>
       <select [(ngModel)]="selectedCategory" aria-label="選擇品類">
-        <option *ngFor="let category of categories" [value]="category">{{ category }}</option>
+        <option [ngValue]="null">全部品類</option>
+        <option *ngFor="let category of categories" [ngValue]="category.id">{{ category.name }}</option>
+      </select>
+    </label>
+    <label class="select-wrap">
+      <span>狀態</span>
+      <select [(ngModel)]="selectedEnabled" aria-label="選擇狀態">
+        <option value="">全部狀態</option><option value="true">啟用</option><option value="false">停用</option>
       </select>
     </label>
     <label class="search-box">
       <span aria-hidden="true" class="search-icon"></span>
-      <input type="search" [(ngModel)]="searchText" placeholder="搜尋比對內容" aria-label="搜尋規則">
+      <input type="search" [(ngModel)]="searchText" placeholder="搜尋規則" aria-label="搜尋規則">
     </label>
     <span class="result-count">共 {{ filteredRules.length }} 筆</span>
   </div>
@@ -35,34 +45,41 @@
   <div class="table-card">
     <div class="table-scroll">
       <table class="rules-table">
-        <thead><tr>
-          <th>代碼</th><th>比對內容</th><th>等級</th><th>條文依據</th><th>狀態</th><th aria-label="操作"></th>
-        </tr></thead>
+        <thead><tr><th>代碼</th><th>比對內容</th><th>等級</th><th>條文依據</th><th>狀態</th><th>操作</th></tr></thead>
         <tbody>
           <tr *ngFor="let rule of filteredRules">
-            <td class="rule-code">{{ rule.code }}</td>
-            <td class="rule-content"><span class="content-tag">{{ rule.content }}</span><small>{{ rule.type }}</small></td>
-            <td><span class="level-badge" [class.level-warning]="rule.level === '提醒'" [class.level-danger]="rule.level === '警示'"><span class="shield">✓</span>{{ rule.level }}</span></td>
-            <td class="basis">{{ rule.basis }}</td>
-            <td><span class="status-badge" [class.status-disabled]="!rule.enabled"><span class="shield">{{ rule.enabled ? '✓' : '–' }}</span>{{ rule.enabled ? '啟用' : '停用' }}</span></td>
-            <td class="row-actions"><button type="button" (click)="editRule(rule)"><span aria-hidden="true">✎</span> 編輯</button></td>
+            <td class="rule-code">{{ rule.ruleCode }}<small>{{ categoryName(rule.categoryId) }}</small></td>
+            <td><span class="content-tag" [title]="rule.pattern || ''">{{ rule.pattern || '—' }}</span><small>{{ typeLabels[rule.matchType] || rule.matchType }}</small></td>
+            <td><span class="level-badge" [class.level-warning]="rule.riskLevel === 'MEDIUM' || rule.riskLevel === 'HINT'" [class.level-danger]="rule.riskLevel === 'HIGH'">{{ levelLabels[rule.riskLevel] || rule.riskLevel }}</span></td>
+            <td class="basis">{{ rule.legalBasis }}</td>
+            <td><span class="status-badge" [class.status-disabled]="!rule.enabled">{{ rule.enabled ? '啟用' : '停用' }}</span></td>
+            <td class="row-actions">
+              <button type="button" [disabled]="busy" (click)="editRule(rule)">編輯</button>
+              <button type="button" [disabled]="busy" (click)="toggleRule(rule)">{{ rule.enabled ? '停用' : '啟用' }}</button>
+            </td>
           </tr>
-          <tr *ngIf="filteredRules.length === 0"><td colspan="6" class="empty-state">沒有符合條件的規則</td></tr>
+          <tr *ngIf="loading"><td colspan="6" class="empty-state">載入中…</td></tr>
+          <tr *ngIf="!loading && filteredRules.length === 0"><td colspan="6" class="empty-state">沒有符合條件的規則</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
-  <div class="modal-backdrop" *ngIf="showEditor" (click)="showEditor = false">
-    <section class="editor-modal" role="dialog" aria-modal="true" [attr.aria-label]="editingCode ? '編輯規則' : '新增規則'" (click)="$event.stopPropagation()">
-      <header><h2>{{ editingCode ? '編輯規則' : '新增規則' }}</h2><button type="button" class="close-button" (click)="showEditor = false" aria-label="關閉">×</button></header>
-      <label>品類<select [(ngModel)]="draft.category"><option *ngFor="let category of categories.slice(1)" [value]="category">{{ category }}</option></select></label>
-      <label>比對內容<input [(ngModel)]="draft.content" placeholder="輸入關鍵字或片語"></label>
-      <label>類型<select [(ngModel)]="draft.type"><option value="關鍵字">關鍵字</option><option value="片語">片語</option></select></label>
-      <label>等級<select [(ngModel)]="draft.level"><option value="白名單">白名單</option><option value="提醒">提醒</option><option value="警示">警示</option></select></label>
-      <label>條文依據<input [(ngModel)]="draft.basis" placeholder="輸入法規或條文依據"></label>
-      <label class="enabled-toggle"><input type="checkbox" [(ngModel)]="draft.enabled"> 啟用此規則</label>
-      <footer><button class="button button-outline" type="button" (click)="showEditor = false">取消</button><button class="button button-primary" type="button" [disabled]="!draft.content.trim() || !draft.basis.trim()" (click)="saveRule()">儲存</button></footer>
+  <div class="modal-backdrop" *ngIf="showEditor" (click)="!busy && (showEditor = false)">
+    <section class="editor-modal" role="dialog" aria-modal="true" [attr.aria-label]="editingId === null ? '新增規則' : '編輯規則'" (click)="$event.stopPropagation()">
+      <header><h2>{{ editingId === null ? '新增規則' : '編輯規則' }}</h2><button type="button" class="close-button" [disabled]="busy" (click)="showEditor = false" aria-label="關閉">×</button></header>
+      <p *ngIf="error" class="message error" role="alert">{{ error }}</p>
+      <label>規則代碼<input [(ngModel)]="draft.ruleCode" maxlength="50" placeholder="輸入唯一代碼"></label>
+      <label>品類<select [(ngModel)]="draft.categoryId"><option *ngFor="let category of categories" [ngValue]="category.id">{{ category.name }}</option></select></label>
+      <label>類型<select [(ngModel)]="draft.matchType"><option *ngFor="let type of matchTypes" [value]="type">{{ typeLabels[type] }}</option></select></label>
+      <label>比對內容<input [(ngModel)]="draft.pattern" placeholder="輸入比對內容"></label>
+      <label>風險等級<select [(ngModel)]="draft.riskLevel"><option *ngFor="let level of levels" [value]="level">{{ levelLabels[level] }}</option></select></label>
+      <label>條文依據<input [(ngModel)]="draft.legalBasis" placeholder="輸入法規或條文依據"></label>
+      <label>原因<textarea [(ngModel)]="draft.reason" placeholder="輸入判斷原因"></textarea></label>
+      <label>建議<textarea [(ngModel)]="draft.suggestion" placeholder="輸入修改建議（選填）"></textarea></label>
+      <label *ngIf="editingId !== null" class="enabled-toggle"><input type="checkbox" [(ngModel)]="draft.enabled"> 啟用此規則</label>
+      <p *ngIf="editingId === null">新增規則預設為啟用。</p>
+      <footer><button class="button button-outline" type="button" [disabled]="busy" (click)="showEditor = false">取消</button><button class="button button-primary" type="button" [disabled]="!valid || busy" (click)="saveRule()">{{ busy ? '儲存中…' : '儲存' }}</button></footer>
     </section>
   </div>
 </section>
