@@ -1,6 +1,8 @@
 
 package com.example.ABC.controller;
 
+import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -45,6 +47,9 @@ public class ProductController {
 
         List<ProductResponse> products = productRepository.findAll()
                 .stream()
+                .sorted(Comparator.comparing(
+                        Product::getUpdatedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(this::toResponse)
                 .toList();
 
@@ -77,6 +82,13 @@ public class ProductController {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "找不到指定商品分類"));
 
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getName())) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "登入失效，請重新登入後再儲存商品");
+        }
+
         User user = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "找不到登入使用者"));
@@ -108,7 +120,8 @@ public class ProductController {
                 product.getOrigin(),
                 product.getSellingPoints(),
                 product.getChannel(),
-                product.getCreatedBy().getName()
+                product.getCreatedBy().getName(),
+                product.getUpdatedAt()
         );
     }
 
@@ -134,6 +147,7 @@ public class ProductController {
             String origin,
             List<String> sellingPoints,
             String channel,
-            String createdByName
+            String createdByName,
+            LocalDateTime updatedAt
     ) {}
 }

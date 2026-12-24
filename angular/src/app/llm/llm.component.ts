@@ -2,7 +2,7 @@ import { routes } from './../app.routes';
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PRODUCTS } from '../shared/products';
+import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 
 type RiskLevel = 'HIGH' | 'MEDIUM' | 'HINT';
@@ -35,6 +35,17 @@ interface Segment {
   text: string;
   risk: RiskLevel | null;
 }
+interface ProductOption {
+  id: number;
+  name: string;
+  categoryId: number;
+  categoryName: string;
+  spec: string;
+  ingredients: string;
+  origin: string;
+  sellingPoints: string[];
+  channel: string;
+}
 interface CategoryOption {
   id: number;
   code: string;
@@ -53,11 +64,15 @@ interface CategoryOption {
   styleUrl: './llm.component.scss',
 })
 export class LlmComponent implements OnInit {
-  constructor(private readonly route:ActivatedRoute){
-
-  }
+  constructor(
+    private readonly route: ActivatedRoute,
+    private readonly http: HttpClient,
+  ) {}
   title = '';
-  readonly products = PRODUCTS;
+  /** 商品清單與商品頁同一來源：資料庫 products（GET /api/products）。 */
+  products: ProductOption[] = [];
+  loadingProducts = false;
+  productsStatus = '';
   incomingCopyId: number | null = null;
   bulletsText = '幫助排毒，身體更輕盈\n清爽酸甜，餐後一杯剛剛好';
   description = '每天一杯，有助降血壓，適合忙碌的上班族。';
@@ -108,6 +123,7 @@ export class LlmComponent implements OnInit {
       void this.loadIncomingCopy(id);
     }
     void this.loadCategories();
+    this.loadProducts();
   }
 
   private async loadIncomingCopy(id: number): Promise<void> {
@@ -157,13 +173,52 @@ export class LlmComponent implements OnInit {
     }
   }
 
-  /** 標題選了商品品名，通路、賣點、描述自動帶入該商品在商品頁的資料。 */
+  /** 與商品頁列表同一支 API、同一張 products 資料表，不再讀瀏覽器本機清單。 */
+  private loadProducts(): void {
+    this.loadingProducts = true;
+    this.productsStatus = '';
+    this.http
+      .get<ProductOption[]>('http://localhost:8080/api/products')
+      .subscribe({
+        next: (result) => {
+          this.products = result;
+          this.loadingProducts = false;
+          if (result.length === 0) {
+            this.productsStatus =
+              '資料庫尚無商品，請先到「商品」頁點右上「新增商品」建立，建好後這裡就會出現。';
+          }
+        },
+        error: (error) => {
+          console.error('讀取商品清單失敗：', error);
+          this.loadingProducts = false;
+          this.productsStatus =
+            error?.status === 401 || error?.status === 403
+              ? '登入已失效或權限不足，商品清單載入失敗，請重新登入。'
+              : '商品清單載入失敗，請確認後端已啟動後重新整理。';
+        },
+      });
+  }
+
+  /** 標題選了商品品名，通路、賣點、描述、品類自動帶入該商品在資料庫的資料。 */
   onTitleSelected(): void {
     const product = this.products.find((item) => item.name === this.title);
     if (product) {
-      this.selectedChannel = product.channel;
+      this.selectedChannel =
+        product.channel === 'ECOMMERCE'
+          ? 'ecommerce'
+          : product.channel === 'RETAIL'
+            ? 'retail'
+            : '';
       this.bulletsText = (product.sellingPoints || []).join('\n');
-      this.description = product.description || '';
+      // 資料庫商品沒有 description 欄位，描述由規格/成分/產地組成，沒有就不編造
+      this.description = [
+        product.spec ? `規格：${product.spec}` : '',
+        product.ingredients ? `成分：${product.ingredients}` : '',
+        product.origin ? `產地：${product.origin}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      if (product.categoryId) this.selectedCategoryId = product.categoryId;
     }
     this.markCopyChanged();
   }

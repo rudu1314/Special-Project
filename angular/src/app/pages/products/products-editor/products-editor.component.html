@@ -17,13 +17,12 @@
             required
             [value]="categoryId ?? ''"
             (change)="categoryId = $any($event.target).value ? +$any($event.target).value : null">
-            <option value="" disabled>品類</option>
-            <option value="1">食品</option>
-            <option value="2">清潔用品</option>
-            <option value="3">生活用品</option>
-            <option value="4">化妝保養品</option>
-            <option value="5">家電用品</option>
-            <option value="6">其他商品</option>
+            <option value="" disabled>
+              {{ categoriesLoading ? '品類載入中...' : '品類' }}
+            </option>
+            @for (category of categories; track category.id) {
+              <option [value]="category.id">{{ category.name }}</option>
+            }
           </select>
         </label>
 
@@ -140,6 +139,10 @@
       新增賣點
     </button>
   </section>
+
+  @if (categoriesError) {
+    <p class="rejection-error" role="alert">{{ categoriesError }}</p>
+  }
 
   @if (errorMessage) {
     <p class="rejection-error" role="alert">{{ errorMessage }}</p>
