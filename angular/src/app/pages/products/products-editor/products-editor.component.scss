@@ -360,3 +360,68 @@ dd {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+/* 原版 HTML 實際使用的 class（先前 SCSS 與 HTML 對不上，欄位因此無樣式擠在一起） */
+.products-page { width: 100%; max-width: 980px; margin: 0 auto; }
+.basic-info {
+    margin-bottom: 20px; padding: 22px; border-radius: 16px;
+    background: #fff; box-shadow: 0 4px 15px rgb(35 54 91 / 11%);
+}
+.product-form { display: grid; gap: 16px; }
+.field-select { margin-bottom: 0; }
+.field-select small, .field-group small { color: #68768b; font-size: 12px; font-weight: 400; }
+.field-group { position: relative; display: grid; gap: 7px; min-width: 0; }
+.field-group > label { order: -1; color: #47566c; font-size: 14px; font-weight: 600; }
+.field-group > label b { color: #7536c7; }
+.field-group input, .field-group textarea {
+    width: 100%; min-width: 0; min-height: 44px; padding: 11px 12px;
+    border: 1px solid #cbd2df; border-radius: 9px; background: #fff;
+    color: #29384c; font: inherit;
+}
+.field-group textarea { min-height: 96px; resize: vertical; }
+.field-group input:focus, .field-group textarea:focus {
+    outline: 2px solid #a78bfa; outline-offset: 1px;
+}
+.character-count { justify-self: end; color: #8995a8; font-size: 12px; }
+.selling-points-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.selling-points-heading span { color: #68768b; font-size: 13px; }
+.selling-points-list { display: grid; gap: 12px; margin-bottom: 14px; }
+.selling-point-row { display: flex; align-items: end; gap: 10px; }
+.selling-point-number {
+    display: grid; width: 28px; height: 44px; flex: 0 0 28px;
+    place-items: center; color: #6939c4; font-weight: 700;
+}
+.selling-point-field { flex: 1; }
+.remove-selling-point {
+    min-height: 44px; border: 0; background: transparent;
+    color: #7536c7; cursor: pointer; font-size: 16px;
+}
+.add-selling-point {
+    min-height: 40px; padding: 0 14px; border: 1px solid #c9cfe0;
+    border-radius: 9px; background: #fff; color: #7536c7;
+    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.rejection-error {
+    margin: 0 0 16px; padding: 13px 16px; border-radius: 12px;
+    background: #fff2f2; color: #99333d; font-size: 14px;
+}
+.edit-button {
+    min-height: 42px; margin-right: 10px; padding: 0 20px;
+    border: 1px solid #c9cfe0; border-radius: 9px; background: #fff;
+    color: #7536c7; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.save-success {
+    display: flex; gap: 14px; margin-top: 20px; padding: 16px 18px;
+    border: 1px solid #b8e7c9; border-radius: 12px; background: #e6f5ec; color: #28613d;
+}
+.success-icon { font-size: 20px; font-weight: 700; }
+.create-copy-button {
+    min-height: 40px; padding: 0 16px; border: 0; border-radius: 9px;
+    background: #7536e8; color: #fff; font: inherit; font-weight: 700; cursor: pointer;
+}
+.save-toast {
+    position: fixed; right: 24px; bottom: 24px; z-index: 20;
+    display: flex; align-items: center; gap: 14px; padding: 13px 16px;
+    border-radius: 12px; background: #172b45; color: #fff;
+    box-shadow: 0 8px 24px rgb(23 43 69 / 28%);
+}
+.save-toast button { border: 0; background: transparent; color: #d8c8ff; font: inherit; cursor: pointer; }

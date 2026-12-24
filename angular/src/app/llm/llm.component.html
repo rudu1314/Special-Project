@@ -38,12 +38,17 @@
         name="title"
         (ngModelChange)="onTitleSelected()"
       >
-        <option value="" disabled>請選擇商品品名</option>
+        <option value="" disabled>
+          {{ loadingProducts ? "讀取商品中…" : "請選擇商品品名" }}
+        </option>
         <option *ngFor="let product of products" [value]="product.name">
           {{ product.name }}
         </option>
         <option *ngIf="titleNotInProducts" [value]="title">{{ title }}</option>
       </select>
+      <p class="category-status" role="status" *ngIf="productsStatus">
+        {{ productsStatus }}
+      </p>
 
       <label for="category">商品類別</label>
       <div class="category-row">

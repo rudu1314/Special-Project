@@ -63,7 +63,7 @@
 
               <td>{{ product.createdByName }}</td>
 
-              <td>—</td>
+              <td>{{ product.updatedAt ? (product.updatedAt | date: 'yyyy/MM/dd HH:mm') : '—' }}</td>
 
               <td class="actions">
                 <button class="add-button" type="button" disabled>
@@ -83,7 +83,7 @@
           } @empty {
             @if (!loading && !errorMessage) {
               <tr>
-                <td colspan="6">目前沒有商品資料</td>
+                <td colspan="6">目前沒有商品資料（資料庫尚無商品，請點右上「新增商品」建立）</td>
               </tr>
             }
           }

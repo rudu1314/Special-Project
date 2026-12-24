@@ -13,7 +13,6 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule, MatTableDataSource } from '@angular/material/table';
-import { PRODUCTS } from '../../../shared/products';
 
 interface ProductResponse {
   id: number;
@@ -26,6 +25,7 @@ interface ProductResponse {
   sellingPoints: string[];
   channel: string;
   createdByName: string;
+  updatedAt: string | null;
 }
 
 @Component({
@@ -75,7 +75,14 @@ export class ProductsListComponent implements OnInit {
       },
       error: (error) => {
         console.error('讀取商品列表失敗：', error);
-        this.errorMessage = '讀取商品資料失敗，請確認後端服務及登入狀態。';
+        // 連線/登入錯誤與「資料庫真的沒有商品」分開顯示，不用空清單誤導
+        if (error?.status === 0) {
+          this.errorMessage = '連不上後端服務（http://localhost:8080），請確認後端已啟動。';
+        } else if (error?.status === 401 || error?.status === 403) {
+          this.errorMessage = '登入已失效或權限不足，請重新登入後再試。';
+        } else {
+          this.errorMessage = `讀取商品資料失敗（HTTP ${error?.status ?? '未知'}），請稍後再試。`;
+        }
         this.loading = false;
       }
     });

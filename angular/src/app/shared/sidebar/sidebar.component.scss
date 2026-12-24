@@ -79,6 +79,9 @@
 .sidebar a:nth-of-type(4) { animation-delay: .19s; }
 .sidebar a:nth-of-type(5) { animation-delay: .24s; }
 .sidebar a:nth-of-type(6) { animation-delay: .29s; }
+.sidebar a:nth-of-type(7) { animation-delay: .34s; }
+.sidebar a:nth-of-type(8) { animation-delay: .39s; }
+.sidebar a:nth-of-type(9) { animation-delay: .44s; }
 
 @keyframes item-in {
   from { opacity: 0; transform: translateY(10px); filter: blur(4px); }
@@ -87,6 +90,10 @@
 
 .sidebar a mat-icon {
   flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+  font-size: 24px;
   transition: transform .45s var(--ease), color .45s var(--ease);
 }
 .sidebar a span {
