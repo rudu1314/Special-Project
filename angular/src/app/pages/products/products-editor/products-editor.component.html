@@ -1,4 +1,5 @@
-<main class="product-page">
+
+<main class="products-page">
   <header class="page-header">
     <div>
       <p class="eyebrow">FR-01 · 商品管理</p>
@@ -12,253 +13,180 @@
     <div class="alert" role="alert">{{ error }}</div>
   }
 
-  <div class="page-grid">
-    <form class="form-column" (ngSubmit)="saveProduct()">
-      <fieldset class="card" [disabled]="saving || savedProduct !== null">
-        <legend class="sr-only">商品資料</legend>
-        <div class="section-heading">
-          <span class="section-number">01</span>
-          <div>
-            <h2>基本資料</h2>
-            <p>所有欄位皆須填寫。</p>
-          </div>
-        </div>
+    <form class="product-form">
+      <div class="form-row">
+        <label class="field field-select">
+          <span class="field-label">品類 <b>*</b></span>
+          <select
+            required
+            [value]="categoryId ?? ''"
+            (change)="categoryId = $any($event.target).value ? +$any($event.target).value : null">
+            <option value="" disabled>品類</option>
+            <option value="1">食品</option>
+            <option value="2">清潔用品</option>
+            <option value="3">生活用品</option>
+            <option value="4">化妝保養品</option>
+            <option value="5">家電用品</option>
+            <option value="6">其他商品</option>
+          </select>
+        </label>
 
-        <label class="field">
-          <span>商品名稱 <b>*</b></span>
+        <label class="field field-select">
+          <select
+            required
+            aria-label="目標通路"
+            [value]="channel"
+            (change)="channel = $any($event.target).value">
+            <option value="" disabled>目標通路 *</option>
+            <option value="ECOMMERCE">電商</option>
+            <option value="RETAIL">實體通路</option>
+          </select>
+          <small>選擇商品銷售通路</small>
+        </label>
+      </div>
+
+      <div class="field-group">
+        <input
+          id="product-name"
+          type="text"
+          maxlength="100"
+          required
+          placeholder=" "
+          [value]="productName"
+          (input)="productName = $any($event.target).value" />
+        <label for="product-name">品名 <b>*</b></label>
+        <span class="character-count">{{ productName.length }} / 100</span>
+      </div>
+
+      <div class="form-row">
+        <div class="field-group">
           <input
-            name="name"
-            [(ngModel)]="name"
-            maxlength="200"
-            required
-            placeholder="例如：海鹽焦糖燕麥脆餅"
-          />
-        </label>
-
-        <div class="form-row">
-          <label class="field">
-            <span>商品類別 <b>*</b></span>
-            <select
-              name="categoryId"
-              [(ngModel)]="categoryId"
-              (ngModelChange)="loadChannels()"
-              required
-              [disabled]="loadingCategories"
-            >
-              <option [ngValue]="null" disabled>
-                {{ loadingCategories ? "載入中……" : "選擇類別" }}
-              </option>
-              @for (category of categories; track category.id) {
-                <option [ngValue]="category.id">{{ category.name }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            <span>目標通路 <b>*</b></span>
-            <select
-              name="channel"
-              [(ngModel)]="channel"
-              required
-              [disabled]="loadingChannels || !channels.length"
-            >
-              <option value="" disabled>
-                {{ loadingChannels ? "載入中……" : "選擇通路" }}
-              </option>
-              @for (option of channels; track option) {
-                <option [value]="option">{{ channelLabel(option) }}</option>
-              }
-            </select>
-          </label>
+            id="product-spec"
+            type="text"
+            placeholder=" "
+            [value]="spec"
+            (input)="spec = $any($event.target).value" />
+          <label for="product-spec">規格（容量、重量）</label>
+          <small>例如：600ml、12 包入</small>
         </div>
-        @if (channelError) {
-          <p class="field-note" role="status">{{ channelError }}</p>
-        }
 
-        <div class="form-row">
-          <label class="field">
-            <span>規格 <b>*</b></span>
+        <div class="field-group">
+          <input
+            id="product-origin"
+            type="text"
+            placeholder=" "
+            [value]="origin"
+            (input)="origin = $any($event.target).value" />
+          <label for="product-origin">產地</label>
+        </div>
+      </div>
+
+      <div class="field-group textarea-group">
+        <textarea
+          id="product-ingredients"
+          rows="4"
+          placeholder=" "
+          [value]="ingredients"
+          (input)="ingredients = $any($event.target).value"></textarea>
+        <label for="product-ingredients">成分</label>
+      </div>
+    </form>
+  </section>
+
+  <section class="basic-info selling-points-section">
+    <div class="selling-points-heading">
+      <h2>賣點</h2>
+      <span>
+        1～{{ maxSellingPoints }} 點，每點 {{ maxSellingPointLength }} 字內
+        （已填 {{ filledSellingPointCount }} / {{ sellingPoints.length }} 點）
+      </span>
+    </div>
+
+    <div class="selling-points-list">
+      @for (point of sellingPoints; track $index; let i = $index) {
+        <div class="selling-point-row">
+          <span class="selling-point-number">{{ i + 1 }}</span>
+
+          <div class="field-group selling-point-field">
             <input
-              name="spec"
-              [(ngModel)]="spec"
-              maxlength="200"
-              required
-              placeholder="例如：180 公克／包"
-            />
-          </label>
-          <label class="field">
-            <span>產地 <b>*</b></span>
-            <input
-              name="origin"
-              [(ngModel)]="origin"
-              maxlength="200"
-              required
-              placeholder="例如：台灣"
-            />
-          </label>
-        </div>
-        <label class="field">
-          <span>成分 <b>*</b></span>
-          <textarea
-            name="ingredients"
-            [(ngModel)]="ingredients"
-            rows="3"
-            required
-            placeholder="例如：燕麥、麵粉、海鹽"
-          ></textarea>
-        </label>
-      </fieldset>
-
-      <fieldset class="card" [disabled]="saving || savedProduct !== null">
-        <legend class="sr-only">商品賣點</legend>
-        <div class="section-heading">
-          <span class="section-number">02</span>
-          <div>
-            <h2>商品賣點</h2>
-            <p>填寫 1 至 5 點，每點最多 50 字。</p>
+              [id]="'selling-point-' + i"
+              type="text"
+              [maxLength]="maxSellingPointLength"
+              [value]="point"
+              placeholder=" "
+              (input)="updateSellingPoint(i, $any($event.target).value)" />
+            <label [for]="'selling-point-' + i">
+              賣點 {{ i + 1 }} <b>*</b>
+            </label>
+            <span class="character-count">
+              {{ point.length }} / {{ maxSellingPointLength }}
+            </span>
           </div>
-        </div>
-        <div class="points">
-          @for (point of sellingPoints; track $index; let i = $index) {
-            <div class="point-row">
-              <label class="field">
-                <span>賣點 {{ i + 1 }}</span>
-                <input
-                  [name]="'point' + i"
-                  [(ngModel)]="sellingPoints[i]"
-                  [maxlength]="maxSellingPointLength"
-                  placeholder="輸入具體商品特色"
-                />
-              </label>
-              <button
-                class="remove"
-                type="button"
-                [disabled]="sellingPoints.length <= 1"
-                (click)="removeSellingPoint(i)"
-                [attr.aria-label]="'移除賣點 ' + (i + 1)"
-              >
-                移除
-              </button>
-            </div>
-          }
-        </div>
-        <button
-          class="button secondary"
-          type="button"
-          [disabled]="sellingPoints.length >= maxSellingPoints"
-          (click)="addSellingPoint()"
-        >
-          ＋ 新增賣點
-        </button>
-      </fieldset>
 
-      @if (savedProduct) {
-        <div class="success" role="status">
-          <strong>商品已儲存</strong>
-          <p>{{ name }} · 商品 ID {{ savedProduct.id }}</p>
-          <div class="actions">
-            <button
-              class="button secondary"
-              type="button"
-              (click)="resetForm()"
-            >
-              繼續新增
-            </button>
-            <button
-              class="button primary"
-              type="button"
-              (click)="goToGeneration()"
-            >
-              生成文案 →
-            </button>
-          </div>
-        </div>
-      } @else {
-        <div class="actions">
-          <a class="button secondary" routerLink="/products">取消</a>
           <button
-            class="button primary"
-            type="submit"
-            [disabled]="saving || loadingChannels"
-          >
-            {{ saving ? "儲存中……" : "儲存商品" }}
+            class="remove-selling-point"
+            type="button"
+            [attr.aria-label]="'刪除賣點 ' + (i + 1)"
+            [disabled]="sellingPoints.length <= 1"
+            (click)="removeSellingPoint(i)">
+            <span aria-hidden="true">🗑</span>
           </button>
         </div>
       }
     </form>
 
-    <aside class="summary-column">
-      <section class="card summary">
-        <h2>商品摘要</h2>
-        <p>即時確認目前輸入的資料。</p>
-        <div class="progress-heading">
-          <span>填寫進度</span><strong>{{ completion }}%</strong>
-        </div>
-        <div
-          class="progress-track"
-          role="progressbar"
-          aria-label="填寫進度"
-          [attr.aria-valuenow]="completion"
-          aria-valuemin="0"
-          aria-valuemax="100"
-        >
-          <div class="progress-fill" [style.width.%]="completion"></div>
-        </div>
-        <dl>
-          <div>
-            <dt>品名</dt>
-            <dd>{{ name.trim() || "尚未填寫" }}</dd>
-          </div>
-          <div>
-            <dt>類別</dt>
-            <dd>{{ categoryName || "尚未選擇" }}</dd>
-          </div>
-          <div>
-            <dt>通路</dt>
-            <dd>{{ channel ? channelLabel(channel) : "尚未選擇" }}</dd>
-          </div>
-          <div>
-            <dt>規格</dt>
-            <dd>{{ spec.trim() || "尚未填寫" }}</dd>
-          </div>
-          <div>
-            <dt>產地</dt>
-            <dd>{{ origin.trim() || "尚未填寫" }}</dd>
-          </div>
-          <div>
-            <dt>賣點</dt>
-            <dd>{{ filledPoints.length }} / {{ maxSellingPoints }}</dd>
-          </div>
-        </dl>
-      </section>
-      <section class="card flow">
-        <h2>後續流程</h2>
-        <ol>
-          <li class="active">商品建檔</li>
-          <li>文案生成</li>
-          <li>法規檢核</li>
-          <li>主管審核</li>
-        </ol>
-      </section>
-    </aside>
-  </div>
+    <button
+      class="add-selling-point"
+      type="button"
+      [disabled]="sellingPoints.length >= maxSellingPoints"
+      (click)="addSellingPoint()">
+      <span aria-hidden="true">＋</span>
+      新增賣點
+    </button>
+  </section>
 
-  <!-- @if (saved) {
-  <section class="save-success" role="status">
-    <span class="success-icon" aria-hidden="true">✓</span>
+  @if (errorMessage) {
+    <p class="rejection-error" role="alert">{{ errorMessage }}</p>
+  }
+
+  <div style="display: flex;">
     <div>
-      <strong>商品「{{ name }}」已儲存</strong>
-      <p>下一步：替這個商品建立文案。</p>
-      <button class="create-copy-button" type="button" routerLink="/copies-import">
-        ✨ 用模板生成文案
+      <button
+        class="edit-button"
+        type="button"
+        [disabled]="saving"
+        (click)="saveProduct()">
+        {{ saving ? '儲存中...' : '儲存' }}
       </button>
     </div>
-  </section>
+    <div>
+      <button class="edit-button" type="button" routerLink="/products">
+        取消
+      </button>
+    </div>
+  </div>
+
+  @if (saved && savedProduct) {
+    <section class="save-success" role="status">
+      <span class="success-icon" aria-hidden="true">✓</span>
+      <div>
+        <strong>商品「{{ savedProduct.name }}」已儲存</strong>
+        <p>商品編號：{{ savedProduct.id }}</p>
+        <p>下一步：替這個商品建立文案。</p>
+        <button
+          class="create-copy-button"
+          type="button"
+          (click)="goToCreateCopy()">
+          ✨ 用模板生成文案
+        </button>
+      </div>
+    </section>
   }
 
   @if (showToast) {
-  <div class="save-toast" role="status">
-    <span>商品已儲存</span>
-    <button type="button" (click)="closeToast()">關閉</button>
-  </div>
-  } -->
+    <div class="save-toast" role="status">
+      <span>商品已儲存</span>
+      <button type="button" (click)="closeToast()">關閉</button>
+    </div>
+  }
 </main>

@@ -67,6 +67,12 @@ public class CopyController {
             @PathVariable("id") Long id) {
         return copyService.getCurrentVersionResponse(id);
     }
+ // 查詢文案的所有版本紀錄
+    @GetMapping("/{id}/versions")
+    public ResponseEntity<List<CopyVersionResponse>> getCopyVersions(
+            @PathVariable("id") Long id) {
+        return ResponseEntity.ok(copyService.getAllVersions(id));
+    }
 
     // 新增商品文案，同時建立第 1 版
     @PostMapping

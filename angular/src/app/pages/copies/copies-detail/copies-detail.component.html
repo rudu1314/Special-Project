@@ -39,40 +39,68 @@
             <th scope="col">狀態</th>
             <th scope="col">版本</th>
             <th scope="col">風險</th>
+            <th scope="col">修改文案</th>
             <th scope="col">更新時間</th>
           </tr>
         </thead>
 
         <tbody>
           @for (row of rows; track row.id) {
-            <tr [class.highlight-row]="row.highlight">
-              <td>{{ row.productName }}</td>
-              <td>
-                <button class="copy-title" type="button" (click)="openCopy(row)">{{ row.title }}</button>
-              </td>
-              <td>
-                @if (row.status === '已核准') {
-                  <span class="badge status-approved"><span class="badge-icon">✿</span>已核准</span>
-                } @else if (row.status === '已檢核') {
-                  <span class="badge status-checked"><span class="badge-icon">☷</span>已檢核</span>
-                } @else {
-                  {{ row.status }}
-                }
-              </td>
-              <td>{{ row.version }}</td>
-              <td>
-                @if (row.passed) {
-                  <span class="badge risk-safe"><span class="badge-icon">✓</span>通過</span>
-                } @else if (row.high || row.medium || row.hints) {
-                  <span class="risk-list">
-                    @if (row.high) { <span class="badge risk-high"><span class="badge-icon">!</span>高風險 {{ row.high }}</span> }
-                    @if (row.medium) { <span class="badge risk-medium"><span class="badge-icon">▲</span>中風險 {{ row.medium }}</span> }
-                    @if (row.hints) { <span class="badge risk-hint"><span class="badge-icon">●</span>提示 {{ row.hints }}</span> }
-                  </span>
-                }
-              </td>
-              <td>{{ row.updatedAt }}</td>
-            </tr>
+          <tr [class.highlight-row]="row.highlight">
+            <td>{{ row.productName }}</td>
+            <td>
+  <button class="copy-title" type="button" (click)="openCopy(row)">
+  {{ row.title }}
+</button>
+</td>
+            <td>
+              @if (row.status === '已核准') {
+              <span class="badge status-approved"><span class="badge-icon">✿</span>已核准</span>
+              } @else if (row.status === '已檢核') {
+              <span class="badge status-checked"><span class="badge-icon">☷</span>已檢核</span>
+              } @else {
+              {{ row.status }}
+              }
+            </td>
+            <td>{{ row.version }}</td>
+            <td>
+              @if (row.passed) {
+              <span class="badge risk-safe"><span class="badge-icon">✓</span>通過</span>
+              } @else if (row.high || row.medium || row.hints) {
+              <span class="risk-list">
+                @if (row.high) { <span class="badge risk-high"><span class="badge-icon">!</span>高風險 {{ row.high
+                  }}</span> }
+                @if (row.medium) { <span class="badge risk-medium"><span class="badge-icon">▲</span>中風險 {{ row.medium
+                  }}</span> }
+                @if (row.hints) { <span class="badge risk-hint"><span class="badge-icon">●</span>提示 {{ row.hints
+                  }}</span> }
+              </span>
+              }
+            </td>
+          <td>
+  @if (row.status === '已檢核') {
+    <button
+      class="edit-rejected-button"
+      type="button"
+      (click)="submitCopy(row)"
+      [disabled]="submittingCopyId === row.id">
+      {{ submittingCopyId === row.id ? '送出中...' : '送出審核' }}
+    </button>
+  } @else if (row.status === '已退回' || row.status === '草稿') {
+    <button
+      class="edit-rejected-button"
+      type="button"
+      [routerLink]="['/copies-create']"
+      [queryParams]="{ edit: row.id }">
+      ✎ 修改文案
+    </button>
+  } @else {
+    —
+  }
+</td>
+
+<td>{{ row.updatedAt }}</td>
+          </tr>
           }
         </tbody>
       </table>
@@ -87,26 +115,71 @@
 </main>
 
 @if (selectedCopy) {
-  <div class="modal-backdrop" role="presentation" (click)="closeCopyModal()">
-    <section class="copy-modal" role="dialog" aria-modal="true" aria-labelledby="copy-modal-title" (click)="$event.stopPropagation()">
-      <header class="modal-header">
-        <h2 id="copy-modal-title">{{ selectedCopy.title }}</h2>
-        <button class="modal-close" type="button" aria-label="關閉" (click)="closeCopyModal()">×</button>
-      </header>
-      <section class="modal-section">
-        <h3>賣點</h3>
-        @if (selectedCopy.sellingPoints.length) {
-          <ol>
-            @for (point of selectedCopy.sellingPoints; track $index) { <li>{{ point }}</li> }
-          </ol>
-        } @else {
-          <p>沒有賣點資料</p>
-        }
-      </section>
-      <section class="modal-section">
-        <h3>描述</h3>
-        <p class="modal-description">{{ selectedCopy.description || '沒有描述資料' }}</p>
-      </section>
+<div class="modal-backdrop" role="presentation" (click)="closeCopyModal()">
+  <section class="copy-modal" role="dialog" aria-modal="true" aria-labelledby="copy-modal-title"
+    (click)="$event.stopPropagation()">
+    <header class="modal-header">
+      <h2 id="copy-modal-title">{{ selectedCopy.title }}</h2>
+      <p class="copy-version">
+        版本：{{ selectedCopy.version }}
+      </p>
+      <button class="modal-close" type="button" aria-label="關閉" (click)="closeCopyModal()">×</button>
+    </header>
+    <section class="modal-section">
+      <h3>賣點</h3>
+      @if (selectedCopy.sellingPoints.length) {
+      <ol>
+        @for (point of selectedCopy.sellingPoints; track $index) { <li>{{ point }}</li> }
+      </ol>
+      } @else {
+      <p>沒有賣點資料</p>
+      }
     </section>
-  </div>
+    <section class="modal-section">
+      <h3>描述</h3>
+      <p class="modal-description">{{ selectedCopy.description || '沒有描述資料' }}</p>
+    </section>
+    @if (selectedCopy.status === '已退回') {
+  <section class="rejection-reason-section">
+    <h3>主管退回原因</h3>
+
+    @if (rejectionLoading) {
+      <p>正在載入退回理由...</p>
+    } @else if (rejectionError) {
+      <p class="rejection-error">{{ rejectionError }}</p>
+    } @else {
+      <div class="rejection-reason-content">
+        {{ rejectionReason || '主管尚未留下退回理由。' }}
+      </div>
+    }
+
+    <p class="rejection-hint">
+      請依照主管意見修改文案，再重新送審。
+    </p>
+  </section>
+}
+@if (selectedCopy.status === '已核准') {
+  <section class="modal-section export-section">
+    <h3>文案匯出</h3>
+    <p>此文案已核准，可以下載檔案。</p>
+
+    <div class="export-actions">
+      <button
+        type="button"
+        class="export-button"
+        (click)="exportCopy('txt')">
+        ↓ 匯出 TXT
+      </button>
+
+      <button
+        type="button"
+        class="export-button"
+        (click)="exportCopy('csv')">
+        ↓ 匯出 CSV
+      </button>
+    </div>
+  </section>
+}
+  </section>
+</div>
 }

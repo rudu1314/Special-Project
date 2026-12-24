@@ -56,3 +56,22 @@
     overflow-x: auto;
   }
 }
+
+/* 右上角登入者資訊 */
+.user-info {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  margin-right: 12px;
+
+  background-color: #ffffff;
+  color: #312e81;
+
+  border: 1px solid #c7d2fe;
+  border-radius: 20px;
+
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}

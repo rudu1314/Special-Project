@@ -1,10 +1,11 @@
+
 <main class="review-page">
   <header class="page-header">
     <div>
       <h1>待審核</h1>
       <p>採購人員送審的文案，點品名開啟審核頁。</p>
     </div>
-    <span class="item-count">共 1 筆</span>
+    <span class="item-count">共 {{ rows.length }} 筆</span>
   </header>
 
   <section class="table-card" aria-label="待審核文案清單">
@@ -18,18 +19,31 @@
             <th scope="col">中風險數</th>
           </tr>
         </thead>
+
         <tbody>
-          <tr>
-            <td><a class="product-link" routerLink="/review-detail">台南青仁黑豆茶</a></td>
-            <td>採購小王</td>
-            <td>2026/12/07 15:38</td>
-            <td>無</td>
-          </tr>
+          @for (row of rows; track row.id) {
+            <tr>
+              <td>
+                <a
+                  class="product-link"
+                  [routerLink]="['/review-detail', row.id]">
+                  {{ row.productName }}
+                </a>
+              </td>
+              <td>—</td>
+              <td>—</td>
+              <td>—</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4">目前沒有待審核文案</td>
+            </tr>
+          }
         </tbody>
       </table>
 
       <nav class="pagination" aria-label="清單分頁">
-        <span>第 1－1 筆，共 1 筆</span>
+        <span>共 {{ rows.length }} 筆</span>
         <button type="button" aria-label="上一頁" disabled>‹</button>
         <button type="button" aria-label="下一頁" disabled>›</button>
       </nav>

@@ -101,10 +101,34 @@ public class CopyService {
         response.setTitle(version.getTitle());
         response.setBullets(version.getBullets());
         response.setDescription(version.getDescription());
+        response.setCreatedAt(version.getCreatedAt());
 
         return response;
     }
+ // 查詢指定文案的所有版本
+    @Transactional(readOnly = true)
+    public List<CopyVersionResponse> getAllVersions(Long id) {
 
+        Copy copy = getCopyById(id);
+
+        return copyVersionRepository
+                .findByCopyIdOrderByVersionNoAsc(id)
+                .stream()
+                .map(version -> {
+                    CopyVersionResponse response = new CopyVersionResponse();
+
+                    response.setCopyId(copy.getId());
+                    response.setProductId(copy.getProduct().getId());
+                    response.setVersionNo(version.getVersionNo());
+                    response.setTitle(version.getTitle());
+                    response.setBullets(version.getBullets());
+                    response.setDescription(version.getDescription());
+                    response.setCreatedAt(version.getCreatedAt());
+
+                    return response;
+                })
+                .toList();
+    }
     // 新增商品文案，同時建立第 1 版
     public Copy createCopy(CopyRequest request) {
 
