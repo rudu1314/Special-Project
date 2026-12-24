@@ -122,7 +122,7 @@ export class LlmComponent implements OnInit {
       this.description = '';
       void this.loadIncomingCopy(id);
     }
-    void this.loadCategories();
+    this.loadCategories();
     this.loadProducts();
   }
 
@@ -150,27 +150,43 @@ export class LlmComponent implements OnInit {
     );
   }
 
-  private async loadCategories(): Promise<void> {
+  /**
+   * 商品類別與商品清單走同一種方式：HttpClient 絕對路徑直連後端並附登入 token。
+   * 原本用相對路徑 fetch 靠 ng serve proxy，前端不是用 proxy 開啟時會失敗，
+   * 又被一律誤報成「請確認後端已啟動」。
+   */
+  private loadCategories(): void {
     this.loadingCategories = true;
-    try {
-      const response = await fetch('/api/v1/categories');
-      const data = await response.json().catch(() => []);
-      if (!response.ok) throw new Error('無法讀取商品類別');
-      this.categories = data as CategoryOption[];
-      const food = this.categories.find((category) => category.code === 'FOOD');
-      this.selectedCategoryId = food?.id ?? this.categories[0]?.id ?? null;
-      const selected = this.selectedCategory;
-      if (this.categories.length === 0)
-        this.categoryStatus = '資料庫尚未建立商品類別。';
-      else if (selected && !selected.readyToCheck) {
-        this.categoryStatus =
-          '此類別尚未設定完整法規與規則；選它時不會呼叫 LLM 檢核。';
-      }
-    } catch {
-      this.categoryStatus = '無法載入商品類別，請確認後端已啟動。';
-    } finally {
-      this.loadingCategories = false;
-    }
+    this.http
+      .get<CategoryOption[]>('http://localhost:8080/api/v1/categories')
+      .subscribe({
+        next: (result) => {
+          this.categories = result;
+          this.loadingCategories = false;
+          const food = this.categories.find((c) => c.code === 'FOOD');
+          this.selectedCategoryId = food?.id ?? this.categories[0]?.id ?? null;
+          const selected = this.selectedCategory;
+          if (this.categories.length === 0) {
+            this.categoryStatus =
+              '資料庫尚無啟用中的商品類別，請先在「後台：品類」建立或啟用品類後重新整理。';
+          } else if (selected && !selected.readyToCheck) {
+            this.categoryStatus =
+              '此類別尚未設定完整法規與規則；選它時不會呼叫 LLM 檢核。';
+          } else {
+            this.categoryStatus = '';
+          }
+        },
+        error: (error) => {
+          console.error('讀取商品類別失敗：', error);
+          this.loadingCategories = false;
+          this.categoryStatus =
+            error?.status === 0
+              ? '連不上後端服務，商品類別載入失敗，請確認後端已啟動（8080）後重新整理。'
+              : error?.status === 401 || error?.status === 403
+                ? '登入已失效或權限不足，商品類別載入失敗，請重新登入。'
+                : `商品類別載入失敗（HTTP ${error?.status ?? '未知'}），請重新整理；若持續發生請查後端紀錄。`;
+        },
+      });
   }
 
   /** 與商品頁列表同一支 API、同一張 products 資料表，不再讀瀏覽器本機清單。 */
@@ -243,9 +259,13 @@ export class LlmComponent implements OnInit {
     this.classifyingCategory = true;
     this.categoryStatus = 'AI 正在依商品名稱與描述判斷類別…';
     try {
-      const response = await fetch('/api/v1/categories/classify', {
+      const token = localStorage.getItem('abc_jwt_token');
+      const response = await fetch('http://localhost:8080/api/v1/categories/classify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           productName: this.title,
           description: this.description,

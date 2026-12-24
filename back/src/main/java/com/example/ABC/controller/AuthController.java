@@ -80,7 +80,9 @@ public class AuthController {
     public ResponseEntity<?> getCurrentUser(
             Authentication authentication) {
 
-        if (authentication == null) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getName())) {
             return ResponseEntity
                     .status(HttpStatus.UNAUTHORIZED)
                     .body("尚未登入");
