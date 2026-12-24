@@ -367,7 +367,7 @@ export class LlmComponent implements OnInit {
     }
     const snapshot = JSON.stringify(input);
     this.rewriting = true;
-    this.status = 'AI 正在改寫文案並檢核風險，請稍候…';
+    this.status = 'AI 正在改寫文案，請稍候…';
     try {
       const res = await fetch('/api/v1/compliance/rewrite-all', {
         method: 'POST',
@@ -377,24 +377,20 @@ export class LlmComponent implements OnInit {
       const data = await res.json().catch(() => ({}));
       if (!res.ok)
         throw new Error(data.message || `AI 修改失敗（HTTP ${res.status}）`);
-      if (!data.check?.summary) throw new Error('後端沒有回傳重檢結果。');
+      if (typeof data.title !== 'string' || !Array.isArray(data.bullets) || typeof data.description !== 'string') {
+        throw new Error('後端回傳的改寫格式錯誤。');
+      }
       if (JSON.stringify(this.readCopyInput()) !== snapshot) {
         throw new Error(
           '文案在 AI 修改期間已變更，為避免覆蓋你的輸入，未套用結果。',
         );
       }
-      this.title = data.title || '';
-      this.bulletsText = (data.bullets || []).join('\n');
-      this.description = data.description || '';
-      this.submitted = this.readCopyInput();
+      this.title = data.title;
+      this.bulletsText = data.bullets.join('\n');
+      this.description = data.description;
+      this.result = null;
       this.error = '';
-      this.result = data.check as CheckResult;
-      const summary = data.check.summary;
-      const attempts = data.rewriteAttempts || 1;
-      this.status =
-        summary.high === 0
-          ? `AI 修改已套用並完成重檢：高風險 0 筆、中風險 ${summary.medium} 筆、提示 ${summary.hint} 筆（改寫 ${attempts} 輪）。`
-          : `已套用目前風險較低的版本並完成重檢，但仍有高風險 ${summary.high} 筆；請再逐筆修改。`;
+      this.status = 'AI 修改已套用，請按「開始檢核」確認風險。';
     } catch (e) {
       this.status = `AI 修改未套用：${(e as Error).message}`;
     } finally {

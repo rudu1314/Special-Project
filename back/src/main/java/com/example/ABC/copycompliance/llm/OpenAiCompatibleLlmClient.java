@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -64,6 +65,7 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
                 "messages", List.of(
                         Map.of("role", "system", "content", systemPrompt),
                         Map.of("role", "user", "content", userContent)));
+        long startedAt = System.nanoTime();
         try {
             ChatResponse response = restClient.post()
                     .uri("/chat/completions")
@@ -74,7 +76,8 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
                     // 429 速率限制、402 額度不足（例如帳號未開通付費或免費方案）→ 503 LLM_RATE_LIMITED
                     .onStatus(status -> status.value() == HttpStatus.TOO_MANY_REQUESTS.value()
                             || status.value() == HttpStatus.PAYMENT_REQUIRED.value(), (req, res) -> {
-                        log.warn("LLM 服務回應 {}：額度或速率限制", res.getStatusCode().value());
+                        log.warn("LLM 服務回應 {}：額度或速率限制，耗時={}ms，分類追蹤={}",
+                                res.getStatusCode().value(), elapsedMillis(startedAt), MDC.get("classificationId"));
                         throw new LlmRateLimitedException("AI 服務忙碌中或額度不足，請稍後再試");
                     })
                     .body(ChatResponse.class);
@@ -82,12 +85,19 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
                     || response.choices().get(0).message() == null) {
                 throw new LlmBadResponseException("AI 服務沒有回傳內容");
             }
+            log.info("LLM 呼叫完成，耗時={}ms，分類追蹤={}", elapsedMillis(startedAt), MDC.get("classificationId"));
             return response.choices().get(0).message().content();
         } catch (RestClientException ex) {
-            // 連線失敗、逾時、其他 4xx/5xx。詳細原因只寫 log，不回給前端
-            log.warn("LLM 服務呼叫失敗：{}", ex.getMessage());
-            throw new LlmBadResponseException("AI 服務呼叫失敗：" + ex.getClass().getSimpleName());
+            LlmCallDiagnostics.Failure failure = LlmCallDiagnostics.classify(ex);
+            log.warn("LLM 服務呼叫失敗，原因={}，耗時={}ms，HTTP 狀態={}，例外類型={}，分類追蹤={}",
+                    failure.kind(), elapsedMillis(startedAt), failure.httpStatus(), failure.causeType(),
+                    MDC.get("classificationId"));
+            throw new LlmBadResponseException(failure.message());
         }
+    }
+
+    private static long elapsedMillis(long startedAt) {
+        return (System.nanoTime() - startedAt) / 1_000_000;
     }
 
     @Override

@@ -4,6 +4,7 @@ import java.util.function.Predicate;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
 import com.example.ABC.copycompliance.common.exception.LlmBadResponseException;
@@ -46,9 +47,10 @@ public class LlmJsonCaller {
                 if (result != null && isValid.test(result)) {
                     return result;
                 }
-                log.warn("LLM 回覆未通過驗證（第 {} 次）", attempt);
+                log.warn("LLM 回覆未通過驗證（第 {} 次），分類追蹤={}", attempt, MDC.get("classificationId"));
             } catch (JacksonException ex) {
-                log.warn("LLM 回覆不是合法 JSON（第 {} 次）：{}", attempt, ex.getOriginalMessage());
+                log.warn("LLM 回覆不是合法 JSON（第 {} 次），分類追蹤={}，例外類型={}",
+                        attempt, MDC.get("classificationId"), ex.getClass().getSimpleName());
             }
         }
         throw new LlmBadResponseException("AI 回應格式錯誤，請再試一次");
