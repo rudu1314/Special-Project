@@ -8,9 +8,11 @@ interface CopyImportData {
   description: string;
 }
 
-interface CopyReviewResponse extends CopyImportData {
-  copyId?: number;
-  status?: string;
+interface CopyReviewResponse {
+  copyId: number;
+  versionId: number;
+  currentVersion: number;
+  data: CopyImportData;
 }
 
 interface CopyImportEditResponse {
@@ -254,7 +256,6 @@ export class CopiesImportComponent implements OnInit, OnDestroy {
     formData.append('file', file);
 
     const fileUrl = new URL(`${this.apiBaseUrl}/file`);
-    if (this.productId !== null) fileUrl.searchParams.set('productId', String(this.productId));
     const response = await fetch(fileUrl, {
       method: 'POST',
       body: formData
@@ -342,11 +343,12 @@ export class CopiesImportComponent implements OnInit, OnDestroy {
           method: 'POST',
           body: batchForm
         });
-        const batchData = await this.readResponse<CopyImportData[]>(batchResponse);
-        if (!Array.isArray(batchData)) {
+        const batchResults = await this.readResponse<CopyReviewResponse[]>(batchResponse);
+        if (!Array.isArray(batchResults) || batchResults.some(result => !result?.data || !Array.isArray(result.data.sellingPoints))) {
           throw new Error('批次匯入 API 回應格式不正確');
         }
 
+        const batchData = batchResults.map(result => result.data);
         sessionStorage.setItem('pendingCopiesImport', JSON.stringify(batchData));
         await this.router.navigateByUrl('/copies');
         return;
@@ -371,7 +373,10 @@ export class CopiesImportComponent implements OnInit, OnDestroy {
       });
       const result = await this.readResponse<CopyReviewResponse>(response);
 
-      sessionStorage.setItem('pendingCopiesImport', JSON.stringify([{ ...payload, ...result }]));
+      if (!result.data || !Array.isArray(result.data.sellingPoints)) {
+        throw new Error('文案匯入 API 回應格式不正確');
+      }
+      sessionStorage.setItem('pendingCopiesImport', JSON.stringify([result.data]));
       await this.router.navigateByUrl('/copies');
     } catch (error) {
       this.importMessage = error instanceof Error

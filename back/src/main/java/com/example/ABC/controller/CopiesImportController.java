@@ -99,16 +99,14 @@ public class CopiesImportController {
         }
     }
 
-    /** 接收 TXT 檔，在後端解析標題、賣點與描述後回傳前端。 */
+    /** 接收 TXT 檔，僅解析標題、賣點與描述。 */
     @PostMapping(
         path = "/api/copies-import/file",
         consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
         produces = MediaType.APPLICATION_JSON_VALUE
     )
-    @Transactional
     public ResponseEntity<?> importFile(
-        @RequestPart("file") MultipartFile file,
-        @RequestParam(value = "productId", required = false) Long productId
+        @RequestPart("file") MultipartFile file
     ) throws IOException {
         if (file == null || file.isEmpty()) {
             return ResponseEntity.badRequest().body(new ErrorResponse("請選擇檔案"));
@@ -126,14 +124,7 @@ public class CopiesImportController {
         if (!missing.isEmpty()) {
             return ResponseEntity.badRequest().body(new ErrorResponse("請填寫必要欄位：" + missing));
         }
-        try {
-            Copy copy = createImportedCopy(productId);
-            CopyVersion version = createCopyVersion(copy, data);
-            return ResponseEntity.ok(new CopyImportSavedResponse(
-                copy.getId(), version.getId(), copy.getCurrentVersion(), data));
-        } catch (EntityNotFoundException exception) {
-            return ResponseEntity.badRequest().body(new ErrorResponse(exception.getMessage()));
-        }
+        return ResponseEntity.ok(data);
     }
 
     /** 接收原始 TXT 與修改後的欄位，回傳更新後 TXT 內容。 */
@@ -190,7 +181,7 @@ public class CopiesImportController {
             return ResponseEntity.badRequest().body(new ErrorResponse("請選擇至少一個 TXT 檔案"));
         }
 
-        List<CopyImportSavedResponse> results = new ArrayList<>();
+        List<CopyImportData> validatedData = new ArrayList<>();
         for (MultipartFile file : files) {
             if (file == null || file.isEmpty()) {
                 return ResponseEntity.badRequest().body(new ErrorResponse("批次清單含有空檔案"));
@@ -209,14 +200,24 @@ public class CopiesImportController {
                 return ResponseEntity.badRequest()
                     .body(new ErrorResponse(filename + " 缺少必要欄位：" + missing));
             }
-            try {
-                Copy copy = createImportedCopy(productId);
-                CopyVersion version = createCopyVersion(copy, data);
-                results.add(new CopyImportSavedResponse(
-                    copy.getId(), version.getId(), copy.getCurrentVersion(), data));
-            } catch (EntityNotFoundException exception) {
-                return ResponseEntity.badRequest().body(new ErrorResponse(exception.getMessage()));
-            }
+            validatedData.add(data);
+        }
+
+        if (productId == null) {
+            return ResponseEntity.badRequest()
+                .body(new ErrorResponse("請提供商品 ID，才能建立文案紀錄"));
+        }
+        if (entityManager.find(Product.class, productId) == null) {
+            return ResponseEntity.badRequest()
+                .body(new ErrorResponse("找不到商品 id=" + productId + "，無法建立文案紀錄"));
+        }
+
+        List<CopyImportSavedResponse> results = new ArrayList<>();
+        for (CopyImportData data : validatedData) {
+            Copy copy = createImportedCopy(productId);
+            CopyVersion version = createCopyVersion(copy, data);
+            results.add(new CopyImportSavedResponse(
+                copy.getId(), version.getId(), copy.getCurrentVersion(), data));
         }
 
         return ResponseEntity.ok(results);
