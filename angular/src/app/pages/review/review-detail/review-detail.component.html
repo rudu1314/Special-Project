@@ -1,16 +1,20 @@
+
 <main class="detail-page">
   <header class="page-header">
     <div>
-      <h1>審核：台南青仁黑豆茶</h1>
+      <h1>審核：{{ title || '載入中...' }}</h1>
       <div class="version-meta">
-        <span class="review-status"><span aria-hidden="true">⌛</span> 審核中</span>
-        <span>第 4 版</span>
+        <span class="review-status">
+          <span aria-hidden="true">⌛</span> 審核中
+        </span>
+        <span>第 {{ versionNo }} 版</span>
         <span aria-hidden="true">・</span>
-        <span>匯入</span>
+        <span>文案</span>
       </div>
     </div>
+
     <div class="header-actions">
-      <button class="outline-button history-button" type="button">
+      <button class="outline-button history-button" type="button" disabled>
         <span aria-hidden="true">◴</span> 版本紀錄
       </button>
       <button class="text-button" type="button" (click)="returnToList()">
@@ -19,39 +23,49 @@
     </div>
   </header>
 
-  <section class="review-content">
-    <article class="content-card original-card">
-      <div class="card-heading">
-        <h2>原文</h2>
-        <span class="result-badge"><span aria-hidden="true">✓</span> 通過</span>
-      </div>
-      <div class="copy-content">
-        <p>台南青仁黑豆茶｜豆香溫潤，每天一杯好自在</p>
-        <p>台南契作黑豆，用心烘焙</p>
-        <p>嚴選 台灣契作黑豆</p>
-        <p>無咖啡因，睡前也能安心喝</p>
-        <p>選用台南契作青仁黑豆，低溫焙炒後慢火烘焙，豆香濃郁、口感溫潤。每天一杯幫助消化，是全家人喜愛的日常飲品。冬天熱熱喝，香氣暖心。</p>
-      </div>
-    </article>
+  @if (loading) {
+    <p>正在載入文案資料...</p>
+  } @else {
+    <section class="review-content">
+      <article class="content-card original-card">
+        <div class="card-heading">
+          <h2>原文</h2>
+        </div>
 
-    <aside class="content-card check-card">
-      <h2>檢核結果</h2>
-      <div class="check-result">
-        <span class="result-badge"><span aria-hidden="true">✓</span> 通過</span>
-        <p>沒有發現風險詞句。</p>
-      </div>
-    </aside>
-  </section>
+        <div class="copy-content">
+          <p>{{ title }}</p>
 
-  <section class="decision-bar" aria-label="審核操作">
-    <button class="primary-button" type="button" (click)="openApprovalDialog()">
-      <span aria-hidden="true">✓</span> 核准
-    </button>
-    <button class="outline-button" type="button" (click)="returnToList()">
-      <span aria-hidden="true">↶</span> 退回
-    </button>
-    <p>核准後採購人員就能匯出定稿；退回需要填寫理由。</p>
-  </section>
+          @if (sellingPoints.length) {
+            @for (point of sellingPoints; track $index) {
+              <p>{{ point }}</p>
+            }
+          }
+
+          <p>{{ description }}</p>
+        </div>
+      </article>
+
+      <aside class="content-card check-card">
+        <h2>檢核結果</h2>
+        <div class="check-result">
+          <p>檢核結果尚未載入。</p>
+        </div>
+      </aside>
+    </section>
+
+    <section class="decision-bar" aria-label="審核操作">
+      <button class="primary-button" type="button" (click)="openApprovalDialog()">
+        <span aria-hidden="true">✓</span> 核准
+      </button>
+      <button
+  class="outline-button"
+  type="button"
+  (click)="openReturnDialog()">
+  <span aria-hidden="true">↶</span> 退回
+</button>
+      <p>核准後採購人員就能匯出定稿；退回需要填寫退回理由。</p>
+    </section>
+  }
 
   <footer class="disclaimer">
     <span aria-hidden="true">●</span>
@@ -69,10 +83,70 @@
       aria-describedby="approval-description"
       (click)="$event.stopPropagation()">
       <h2 id="approval-title">核准文案</h2>
-      <p id="approval-description">確定核准這份文案嗎？核准後採購人員就能匯出定稿。</p>
+      <p id="approval-description">
+        確定核准「{{ title }}」嗎？核准後採購人員就能匯出定稿。
+      </p>
       <div class="dialog-actions">
-        <button class="outline-button" type="button" (click)="closeApprovalDialog()">取消</button>
-        <button class="primary-button" type="button" (click)="confirmApproval()">核准</button>
+  <button
+    class="outline-button"
+    type="button"
+    [disabled]="submitting"
+    (click)="closeApprovalDialog()">
+    取消
+  </button>
+
+  <button
+    class="primary-button"
+    type="button"
+    [disabled]="submitting"
+    (click)="confirmApproval()">
+    {{ submitting ? '核准中...' : '核准' }}
+  </button>
+</div>
+    </section>
+  </div>
+}
+@if (returnDialogOpen) {
+  <div class="dialog-backdrop" (click)="closeReturnDialog()">
+    <section
+      class="approval-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="return-title"
+      (click)="$event.stopPropagation()">
+
+      <h2 id="return-title">退回文案</h2>
+
+      <p>
+        確定要退回「{{ title }}」嗎？
+      </p>
+
+      <label for="return-reason">退回原因（必填）</label>
+
+      <textarea
+        id="return-reason"
+        rows="4"
+        placeholder="請輸入退回原因..."
+        [value]="returnReason"
+        (input)="returnReason = $any($event.target).value">
+      </textarea>
+
+      <div class="dialog-actions">
+        <button
+          class="outline-button"
+          type="button"
+          [disabled]="submitting"
+          (click)="closeReturnDialog()">
+          取消
+        </button>
+
+        <button
+          class="primary-button"
+          type="button"
+          [disabled]="submitting || !returnReason.trim()"
+          (click)="confirmReturn()">
+          {{ submitting ? '退回中...' : '確認退回' }}
+        </button>
       </div>
     </section>
   </div>

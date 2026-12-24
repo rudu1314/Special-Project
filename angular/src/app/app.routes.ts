@@ -9,6 +9,13 @@ export const routes: Routes = [
       import('./pages/login/login.component').then((m) => m.LoginComponent),
   },
   {
+  path: 'register',
+  loadComponent: () =>
+    import('./pages/register/register.component').then(
+      (m) => m.RegisterComponent,
+    ),
+},
+  {
     path: 'products',
     loadComponent: () =>
       import('./pages/products/products-list/products-list.component').then(
@@ -58,12 +65,12 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'review-detail',
-    loadComponent: () =>
-      import('./pages/review/review-detail/review-detail.component').then(
-        (m) => m.ReviewDetailComponent,
-      ),
-  },
+  path: 'review-detail/:id',
+  loadComponent: () =>
+    import('./pages/review/review-detail/review-detail.component').then(
+      (m) => m.ReviewDetailComponent,
+    ),
+},
   {
     path: 'category',
     loadComponent: () =>

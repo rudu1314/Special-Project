@@ -1,47 +1,197 @@
-import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
+
+import { Component, OnInit } from '@angular/core';
+import { RouterLink, ActivatedRoute } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
+
+interface CopyVersionApiResponse {
+  copyId: number;
+  productId: number;
+  versionNo: number;
+  title: string;
+  bullets: string[];
+  description: string;
+  createdAt: string;
+}
+interface CopyHistoryOption {
+  id: number;
+  productName: string;
+  title: string;
+}
 
 interface CopyVersion {
   id: number;
   createdAt: string;
-  high: number;
-  medium: number;
-  hints: number;
-  passed?: boolean;
   title: string;
   points: string[];
   description: string;
 }
 
+// 後端審核紀錄 DTO
+interface ReviewLogApiResponse {
+  id: number;
+  action: string;
+  comment: string;
+  createdAt: string;
+  reviewerName: string;
+  reviewerEmail: string;
+}
+
 @Component({
   selector: 'app-copies-history',
-  imports: [RouterLink],
+  imports: [RouterLink, DatePipe],
   templateUrl: './copies-history.component.html',
   styleUrl: './copies-history.component.scss'
 })
-export class CopiesHistoryComponent {
-  currentVersion = 4;
-  selectedVersions = [3, 4];
+export class CopiesHistoryComponent implements OnInit {
 
-  versions: CopyVersion[] = [
-    { id: 1, createdAt: '2026/12/07 15:37', high: 2, medium: 3, hints: 2, title: '台南青仁黑豆茶｜每天一杯穩定血壓', points: ['醫師推薦，排毒養顏', '嚴選 台灣契作黑豆', '無咖啡因，睡前也能安心喝'], description: '選用台南契作青仁黑豆，低溫焙炒後慢火烘焙，豆香濃郁、口感溫潤。每天一杯幫助消化，還能營養補給，是全家人最好的日常飲品。長輩喝了血管更暢通，手腳不再冰冷。' },
-    { id: 2, createdAt: '2026/12/07 15:38', high: 2, medium: 2, hints: 2, title: '台南青仁黑豆茶｜每天一杯穩定血壓', points: ['醫師推薦，排毒養顏', '嚴選 台灣契作黑豆', '無咖啡因，睡前也能安心喝'], description: '選用台南契作青仁黑豆，低溫焙炒後慢火烘焙，豆香濃郁、口感溫潤。每天一杯幫助消化，是全家人最好的日常飲品。長輩喝了血管更暢通，手腳不再冰冷。' },
-    { id: 3, createdAt: '2026/12/07 15:38', high: 2, medium: 2, hints: 1, title: '台南青仁黑豆茶｜每天一杯穩定血壓', points: ['醫師推薦，排毒養顏', '嚴選 台灣契作黑豆', '無咖啡因，睡前也能安心喝'], description: '選用台南契作青仁黑豆，低溫焙炒後慢火烘焙，豆香濃郁、口感溫潤。每天一杯幫助消化，還能營養補給，是全家人最好的日常飲品。長輩喝了血管更暢通，手腳不再冰冷。' },
-    { id: 4, createdAt: '2026/12/07 15:38', high: 0, medium: 0, hints: 0, passed: true, title: '台南青仁黑豆茶｜豆香溫潤，每天一杯好自在', points: ['台南契作黑豆，用心焙焙', '嚴選 台灣契作黑豆', '無咖啡因，睡前也能安心喝'], description: '選用台南契作青仁黑豆，低溫焙炒後慢火烘焙，豆香濃郁、口感溫潤。每天一杯幫助消化，是全家人喜愛的日常飲品。冬天熱熱喝，香氣暖暖心。' }
-  ];
+  copyId: number | null = null;
+  currentVersion = 0;
+  selectedVersions: number[] = [];
+  copyOptions: CopyHistoryOption[] = [];
+  versions: CopyVersion[] = [];
 
-  isSelected(id: number): boolean { return this.selectedVersions.includes(id); }
+  loading = false;
+  errorMessage = '';
+
+  // 審核紀錄
+  reviewLogs: ReviewLogApiResponse[] = [];
+  reviewLoading = false;
+  reviewErrorMessage = '';
+
+  constructor(
+    private readonly http: HttpClient,
+    private readonly route: ActivatedRoute
+  ) {}
+
+  ngOnInit(): void {
+  const queryId = Number(
+    this.route.snapshot.queryParamMap.get('copyId')
+  );
+
+  this.http.get<CopyHistoryOption[]>(
+    'http://localhost:8080/copies/list'
+  ).subscribe({
+    next: (data) => {
+      this.copyOptions = data;
+
+      if (queryId && !Number.isNaN(queryId)) {
+        this.selectCopy(queryId);
+      } else if (this.copyOptions.length > 0) {
+        this.selectCopy(this.copyOptions[0].id);
+      } else {
+        this.errorMessage = '目前沒有可查看的商品文案。';
+      }
+    },
+    error: (error) => {
+      this.errorMessage = '取得商品文案清單失敗。';
+      console.error(error);
+    }
+  });
+}
+selectCopy(id: number): void {
+  this.copyId = id;
+
+  this.versions = [];
+  this.reviewLogs = [];
+  this.selectedVersions = [];
+
+  this.errorMessage = '';
+  this.reviewErrorMessage = '';
+
+  this.loadVersions(id);
+  this.loadReviewLogs(id);
+}
+  // 從後端取得所有版本
+  loadVersions(id: number): void {
+    this.loading = true;
+    this.errorMessage = '';
+
+    this.http.get<CopyVersionApiResponse[]>(
+      `http://localhost:8080/copies/${id}/versions`
+    ).subscribe({
+      next: (data) => {
+        this.versions = data.map(version => ({
+          id: version.versionNo,
+          createdAt: version.createdAt,
+          title: version.title ?? '',
+          points: version.bullets ?? [],
+          description: version.description ?? ''
+        }));
+
+        this.currentVersion = Math.max(
+          0,
+          ...this.versions.map(version => version.id)
+        );
+
+        // 預設選取最新兩個版本
+        const latestVersions = [...this.versions]
+          .sort((a, b) => b.id - a.id)
+          .slice(0, 2);
+
+        this.selectedVersions = latestVersions
+          .map(version => version.id)
+          .sort((a, b) => a - b);
+
+        this.loading = false;
+
+        console.log('成功取得版本紀錄：', data);
+      },
+      error: (error) => {
+        this.loading = false;
+        this.errorMessage = '取得版本紀錄失敗，請確認後端 API。';
+
+        console.error('取得版本紀錄失敗：', error);
+      }
+    });
+  }
+
+  // 從後端取得審核紀錄
+  loadReviewLogs(id: number): void {
+    this.reviewLoading = true;
+    this.reviewErrorMessage = '';
+
+    this.http.get<ReviewLogApiResponse[]>(
+      `http://localhost:8080/api/copies/${id}/reviews`
+    ).subscribe({
+      next: (data) => {
+        this.reviewLogs = data;
+        this.reviewLoading = false;
+
+        console.log('成功取得審核紀錄：', data);
+      },
+      error: (error) => {
+        this.reviewLoading = false;
+        this.reviewErrorMessage = '取得審核紀錄失敗，請確認登入權限。';
+
+        console.error('取得審核紀錄失敗：', error);
+      }
+    });
+  }
+
+  isSelected(id: number): boolean {
+    return this.selectedVersions.includes(id);
+  }
 
   toggleVersion(id: number): void {
     if (this.isSelected(id)) {
-      this.selectedVersions = this.selectedVersions.filter(versionId => versionId !== id);
+      this.selectedVersions = this.selectedVersions.filter(
+        versionId => versionId !== id
+      );
       return;
     }
+
     if (this.selectedVersions.length === 2) return;
-    this.selectedVersions = [...this.selectedVersions, id].sort((a, b) => a - b);
+
+    this.selectedVersions = [
+      ...this.selectedVersions,
+      id
+    ].sort((a, b) => a - b);
   }
 
   get selectedVersionDetails(): CopyVersion[] {
-    return this.selectedVersions.map(id => this.versions.find(version => version.id === id)!).filter(Boolean);
+    return this.selectedVersions
+      .map(id => this.versions.find(version => version.id === id)!)
+      .filter(Boolean);
   }
 }

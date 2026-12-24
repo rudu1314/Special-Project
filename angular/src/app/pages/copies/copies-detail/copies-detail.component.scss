@@ -180,11 +180,12 @@ button {
   }
 
   th:nth-child(1) { width: 13%; }
-  th:nth-child(2) { width: 29%; }
+  th:nth-child(2) { width: 25%; }
   th:nth-child(3) { width: 10%; }
-  th:nth-child(4) { width: 5%; }
-  th:nth-child(5) { width: 29%; }
-  th:nth-child(6) { width: 14%; }
+  th:nth-child(4) { width: 6%; }
+  th:nth-child(5) { width: 20%; }
+  th:nth-child(6) { width: 13%; }
+  th:nth-child(7) { width: 13%; }
 }
 
 .copy-title {
@@ -419,3 +420,107 @@ button {
     min-width: 760px;
   }
 }
+/* ===== 文案匯出區塊 ===== */
+.export-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e0e4eb;
+
+  h3 {
+    margin: 0 0 8px;
+    color: #172b45;
+    font-size: 15px;
+  }
+
+  p {
+    margin: 0 0 12px;
+    color: #68768b;
+    font-size: 13px;
+  }
+}
+
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.export-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 1px solid #7536e8;
+  border-radius: 7px;
+  background: #7536e8;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.2s ease;
+
+  &:hover {
+    background: #6428d2;
+  }
+
+  &:focus-visible {
+    outline: 3px solid rgb(117 54 232 / 25%);
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 600px) {
+  .export-actions {
+    flex-direction: column;
+  }
+
+  .export-button {
+    width: 100%;
+  }
+}
+/* 修改文案按鈕 */
+.edit-rejected-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  background: #f97316;
+  color: #ffffff;
+  border: 1px solid #ea580c;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease;
+
+  &:hover {
+    background: #ea580c;
+  }
+}
+
+/* 修改文案欄位 */
+.copy-table th:nth-child(6) {
+  text-align: left;
+  padding-left: 12px;
+}
+
+.copy-table td:nth-child(6) {
+  text-align: left;
+  padding-left: 0px;
+}
+
+
+/* 更新時間欄位 */
+.copy-table th:nth-child(7),
+.copy-table td:nth-child(7) {
+  text-align: left;
+  white-space: nowrap;
+}
+

@@ -1,4 +1,4 @@
-<nav class="sidebar" [class.collapsed]="collapsed" aria-label="主選單">
+<!-- <nav class="sidebar" [class.collapsed]="collapsed" aria-label="主選單">
   <button type="button" class="toggle" (click)="toggle()" [attr.aria-expanded]="!collapsed" [attr.aria-label]="collapsed ? '展開側邊欄' : '收合側邊欄'">
     <mat-icon>{{ collapsed ? 'chevron_right' : 'chevron_left' }}</mat-icon>
   </button>
@@ -7,5 +7,19 @@
   <a routerLink="/review" routerLinkActive="active" data-label="待審核"><mat-icon>rate_review</mat-icon><span>待審核</span></a>
   <a routerLink="/category" routerLinkActive="active" data-label="後台：品類"><mat-icon>category</mat-icon><span>後台：品類</span></a>
   <a routerLink="/rules" routerLinkActive="active" data-label="後台：法規規則"><mat-icon>gavel</mat-icon><span>後台：法規規則</span></a>
-  <a routerLink="/templates" routerLinkActive="active" data-label="後台：文案模板"><mat-icon>dashboard_customize</mat-icon><span>後台：文案模板</span></a>
+  <a routerLink="/templates" routerLinkActive="active" data-label="後台：文案模板"><mat-icon>dashboard_customize</mat-icon><span>後台：文案模板</span></a> -->
+<nav class="sidebar">
+  <a routerLink="/products" routerLinkActive="active">商品</a>
+
+  <a routerLink="/copies" routerLinkActive="active">我的文案</a>
+  <a routerLink="/copies-create" routerLinkActive="active">新增文案</a>
+ <a routerLink="/products" routerLinkActive="active">匯入文案</a>
+  <a routerLink="/copies-history" routerLinkActive="active">版本紀錄</a>
+
+  <a routerLink="/review" routerLinkActive="active">待審核</a>
+
+  <a routerLink="/category" routerLinkActive="active">後台：品類</a>
+  <a routerLink="/rules" routerLinkActive="active">後台：法規規則</a>
+  <a routerLink="/templates" routerLinkActive="active">後台：文案模板</a>
 </nav>
+

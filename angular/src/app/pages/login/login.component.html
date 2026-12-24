@@ -1,0 +1,42 @@
+
+<main class="login-page">
+  <section class="login-card">
+    <h1>帳號登入</h1>
+    <p class="login-description">登入文案管理系統</p>
+
+    <form (ngSubmit)="login()">
+      <label for="email">Email</label>
+      <input
+        id="email"
+        type="email"
+        name="email"
+        [(ngModel)]="email"
+        placeholder="請輸入 Email"
+        required
+      />
+
+      <label for="password">密碼</label>
+      <input
+        id="password"
+        type="password"
+        name="password"
+        [(ngModel)]="password"
+        placeholder="請輸入密碼"
+        required
+      />
+
+      @if (errorMessage) {
+        <p class="error-message">{{ errorMessage }}</p>
+      }
+
+      <button type="submit" [disabled]="loading">
+        {{ loading ? '登入中...' : '登入' }}
+      </button>
+    </form>
+
+    <div class="register-link">
+      <span>還沒有帳號？</span>
+      <a routerLink="/register">立即創建帳號</a>
+    </div>
+  </section>
+</main>

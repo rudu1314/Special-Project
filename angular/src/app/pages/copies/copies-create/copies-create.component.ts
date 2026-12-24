@@ -1,27 +1,35 @@
 import { Component, OnInit } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 
-interface ReviewIssue {
-  id: number;
-  level: 'high' | 'medium';
-  phrase: string;
-  rule: string;
-  reason: string;
-  suggestion: string;
-}
-
-interface GeneratedCopyResponse {
+interface CopyVersionApiResponse {
   copyId: number;
+  productId: number;
   versionNo: number;
   title: string;
   bullets: string[];
   description: string;
 }
 
-interface CopySnapshot {
-  title: string;
-  points: string[];
-  description: string;
+interface CopySaveResponse {
+  id: number;
+  currentVersion: number;
+  status: string;
+}
+
+interface CopyCheckApiResponse {
+  copyId: number;
+  versionNo: number;
+  status: string;
+  highRiskCount: number;
+  mediumRiskCount: number;
+  lowRiskCount: number;
+  findings: Array<{
+    matchedText: string;
+    riskLevel: string;
+    reason: string;
+    suggestion: string;
+  }>;
 }
 
 @Component({
@@ -32,126 +40,95 @@ interface CopySnapshot {
   styleUrl: './copies-create.component.scss',
 })
 export class CopiesCreateComponent implements OnInit {
-  selectedProductId: number | null = null;
-  selectedChannel = '';
+  private readonly apiUrl = 'http://localhost:8080/copies';
 
+  copyTitle = '台南青仁黑豆茶｜豆香濃';
+  sellingPoints = [
+    '醫師推薦，排毒養顏',
+    '嚴選 台灣契作黑豆',
+    '無咖啡因，睡前也能安心喝',
+  ];
+  description =
+    '選用台南契作青仁黑豆，低溫焙炒後慢火烘焙，豆香濃郁、口感溫潤。每天一杯幫助消化，還能營養補給，是全家人最好的日常飲品。長輩喝了血管更暢通，手腳不再冰冷。';
+
+  version = 1;
   copyId: number | null = null;
-  copyTitle = '';
-  sellingPoints: string[] = [];
-  description = '';
-  version = 0;
+  productId: number | null = null;
+  editCopyId: number | null = null;
+  selectedChannel = '';
+  copyStatus = 'DRAFT';
 
   isGenerating = false;
-  generationError = '';
-  generationMessage = '';
-  isComplianceChecked = false;
-
   isEditing = false;
   isSaving = false;
-  showHistory = false;
-  imageName = '';
+  checking = false;
+  submitting = false;
 
-  issues: ReviewIssue[] = [];
+  highRiskCount = 0;
+  mediumRiskCount = 0;
+  lowRiskCount = 0;
 
-  private savedCopy: CopySnapshot = {
-    title: '',
-    points: [],
-    description: '',
+  private savedCopy = {
+    title: this.copyTitle,
+    points: [...this.sellingPoints],
+    description: this.description,
   };
 
-  constructor(private readonly route: ActivatedRoute) {}
+  constructor(
+    private readonly http: HttpClient,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
+  ) {}
+
+  get selectedProductId(): number | null {
+    return this.productId;
+  }
 
   ngOnInit(): void {
-    const productIdParam = this.route.snapshot.queryParamMap.get('productId');
+    const params = this.route.snapshot.queryParamMap;
+    this.selectedChannel = params.get('channel') ?? '';
 
-    const channelParam = this.route.snapshot.queryParamMap.get('channel');
-
-    if (productIdParam) {
-      const productId = Number(productIdParam);
-
-      if (Number.isInteger(productId) && productId > 0) {
-        this.selectedProductId = productId;
-      }
+    // 編輯既有文案
+    const editId = Number(params.get('edit'));
+    if (editId > 0) {
+      this.editCopyId = editId;
+      this.loadCopyForEdit(editId);
+      return;
     }
 
-    this.selectedChannel = channelParam?.trim() ?? '';
-
-    if (this.selectedProductId !== null && this.selectedChannel) {
-      void this.generateCopy();
+    // 新增文案：直接進入編輯模式
+    const productId = Number(params.get('productId'));
+    if (productId > 0) {
+      this.productId = productId;
+      this.isEditing = true;
     } else {
-      this.generationError = '網址需要包含有效的 productId 和 channel。';
+      console.error('新增文案時沒有取得商品 ID');
     }
   }
 
-  async generateCopy(): Promise<void> {
-    this.generationError = '';
-    this.generationMessage = '';
-
-    if (this.selectedProductId === null) {
-      this.generationError = '網址中找不到有效的商品 ID。';
-      return;
-    }
-
-    if (!this.selectedChannel.trim()) {
-      this.generationError = '網址中找不到目標通路。';
-      return;
-    }
-
-    this.isGenerating = true;
-
-    try {
-      const response = await fetch('/backend/copies/generate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
+  loadCopyForEdit(id: number): void {
+    this.http
+      .get<CopyVersionApiResponse>(`${this.apiUrl}/${id}/current-version`)
+      .subscribe({
+        next: (data) => {
+          this.productId = data.productId;
+          this.copyId = data.copyId;
+          this.copyTitle = data.title ?? '';
+          this.sellingPoints = data.bullets ?? [];
+          this.description = data.description ?? '';
+          this.version = data.versionNo ?? 1;
+          this.rememberSaved();
+          this.isEditing = true;
         },
-        body: JSON.stringify({
-          productId: this.selectedProductId,
-          channel: this.selectedChannel,
-        }),
+        error: (error) => {
+          console.error('讀取文案失敗：', error);
+          alert('讀取文案失敗，請確認後端 API。');
+        },
       });
-
-      const responseText = await response.text();
-
-      if (!response.ok) {
-        throw new Error(this.getErrorMessage(responseText, response.status));
-      }
-
-      const result = JSON.parse(responseText) as GeneratedCopyResponse;
-
-      if (
-        !result ||
-        typeof result.title !== 'string' ||
-        !Array.isArray(result.bullets) ||
-        typeof result.description !== 'string'
-      ) {
-        throw new Error('後端回傳的文案格式不正確。');
-      }
-
-      this.copyId = result.copyId;
-      this.version = result.versionNo;
-      this.copyTitle = result.title;
-      this.sellingPoints = [...result.bullets];
-      this.description = result.description;
-
-      this.savedCopy = this.createSnapshot();
-      this.issues = [];
-      this.isComplianceChecked = false;
-      this.isEditing = false;
-      this.generationMessage = '文案已生成，尚未執行法規檢核。';
-    } catch (error) {
-      this.generationError =
-        error instanceof Error
-          ? error.message
-          : '生成文案時發生錯誤，請稍後再試。';
-    } finally {
-      this.isGenerating = false;
-    }
   }
 
   beginEdit(): void {
-    this.savedCopy = this.createSnapshot();
+    this.rememberSaved();
     this.isEditing = true;
   }
 
@@ -167,53 +144,128 @@ export class CopiesCreateComponent implements OnInit {
     this.description = value;
   }
 
-  async saveNewVersion(): Promise<void> {
-    if (
-      this.isSaving ||
-      this.copyId === null ||
-      this.selectedProductId === null
-    )
+  // 尚未建立就 POST，已建立就 PUT（產生新版本）
+  saveNewVersion(): void {
+    if (this.isSaving) return;
+
+    if (this.productId === null) {
+      alert('找不到商品資料，無法儲存');
       return;
-    if (
-      !this.copyTitle.trim() ||
-      !this.description.trim() ||
-      this.sellingPoints.some((point) => !point.trim())
-    ) {
-      this.generationError = '請填寫標題、賣點和描述。';
+    }
+    if (!this.copyTitle.trim()) {
+      alert('請輸入文案標題');
+      return;
+    }
+    if (this.sellingPoints.some((point) => !point.trim())) {
+      alert('請完整填寫所有賣點');
+      return;
+    }
+    if (!this.description.trim()) {
+      alert('請輸入文案描述');
       return;
     }
 
+    const content = {
+      productId: this.productId,
+      title: this.copyTitle.trim(),
+      bullets: this.sellingPoints.map((point) => point.trim()),
+      description: this.description.trim(),
+    };
+
+    const isNew = this.copyId === null;
+    const request$ = isNew
+      ? this.http.post<CopySaveResponse>(this.apiUrl, {
+          ...content,
+          source: 'MANUAL',
+        })
+      : this.http.put<CopySaveResponse>(
+          `${this.apiUrl}/${this.copyId}`,
+          content,
+        );
+
     this.isSaving = true;
-    this.generationError = '';
-    this.generationMessage = '';
-    try {
-      const response = await fetch(`/backend/copies/${this.copyId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productId: this.selectedProductId,
-          title: this.copyTitle.trim(),
-          bullets: this.sellingPoints.map((point) => point.trim()),
-          description: this.description.trim(),
-        }),
-      });
-      const body = await response.text();
-      if (!response.ok)
-        throw new Error(this.getErrorMessage(body, response.status));
-      const saved = JSON.parse(body) as { currentVersion: number };
-      this.version = saved.currentVersion;
-      this.copyTitle = this.copyTitle.trim();
-      this.sellingPoints = this.sellingPoints.map((point) => point.trim());
-      this.description = this.description.trim();
-      this.savedCopy = this.createSnapshot();
-      this.isEditing = false;
-      this.generationMessage = '文案修改已儲存。';
-    } catch (error) {
-      this.generationError =
-        error instanceof Error ? error.message : '儲存失敗。';
-    } finally {
-      this.isSaving = false;
+    request$.subscribe({
+      next: (data) => {
+        this.isSaving = false;
+        this.copyId = data.id;
+        this.version = data.currentVersion;
+        this.copyStatus = data.status;
+        this.highRiskCount = 0;
+        this.mediumRiskCount = 0;
+        this.lowRiskCount = 0;
+        this.rememberSaved();
+        this.isEditing = false;
+        alert('文案儲存成功！請進行法規檢核。');
+      },
+      error: (error) => {
+        this.isSaving = false;
+        console.error('儲存文案失敗：', error);
+        alert(
+          typeof error.error === 'string'
+            ? error.error
+            : '儲存文案失敗，請確認後端 API 及文案狀態。',
+        );
+      },
+    });
+  }
+
+  checkCompliance(): void {
+    if (this.copyId === null) {
+      alert('請先儲存文案，再進行法規檢核。');
+      return;
     }
+
+    this.checking = true;
+    this.http
+      .post<CopyCheckApiResponse>(`${this.apiUrl}/${this.copyId}/check`, {})
+      .subscribe({
+        next: (data) => {
+          this.checking = false;
+          this.copyStatus = data.status;
+          this.highRiskCount = data.highRiskCount;
+          this.mediumRiskCount = data.mediumRiskCount;
+          this.lowRiskCount = data.lowRiskCount;
+
+          alert(
+            data.highRiskCount > 0
+              ? `檢核完成，但還有 ${data.highRiskCount} 個高風險項目，請修改後重新檢核。`
+              : '檢核通過！現在可以送出審核。',
+          );
+        },
+        error: (error) => {
+          this.checking = false;
+          console.error('法規檢核失敗：', error);
+          alert('法規檢核失敗，請確認後端 API。');
+        },
+      });
+  }
+
+  submitForReview(): void {
+    if (this.copyId === null || this.copyStatus !== 'CHECKED') {
+      alert('請先完成法規檢核，確認通過後再送審。');
+      return;
+    }
+
+    this.submitting = true;
+    this.http
+      .post<{ status: string }>(`${this.apiUrl}/${this.copyId}/submit`, {})
+      .subscribe({
+        next: (data) => {
+          this.submitting = false;
+          this.copyStatus = data.status;
+          alert('文案已成功送出審核！');
+          void this.router.navigate(['/copies']);
+        },
+        error: (error) => {
+          this.submitting = false;
+          console.error('送出審核失敗：', error);
+          alert(
+            typeof error.error === 'string'
+              ? error.error
+              : '送出審核失敗，請確認文案檢核狀態。',
+          );
+        },
+      });
   }
 
   cancelEdit(): void {
@@ -221,53 +273,18 @@ export class CopiesCreateComponent implements OnInit {
     this.sellingPoints = [...this.savedCopy.points];
     this.description = this.savedCopy.description;
     this.isEditing = false;
-  }
 
-  toggleHistory(): void {
-    this.showHistory = !this.showHistory;
-  }
-
-  applySuggestion(issueId: number): void {
-    this.issues = this.issues.filter((issue) => issue.id !== issueId);
-  }
-
-  onImageSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-
-    if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      this.imageName = '檔案超過 5 MB，請重新選擇';
-      input.value = '';
-      return;
+    // 編輯退回文案，或尚未建立的新文案：回列表
+    if (this.editCopyId !== null || this.copyId === null) {
+      void this.router.navigate(['/copies']);
     }
-
-    this.imageName = file.name;
   }
 
-  private createSnapshot(): CopySnapshot {
-    return {
+  private rememberSaved(): void {
+    this.savedCopy = {
       title: this.copyTitle,
       points: [...this.sellingPoints],
       description: this.description,
     };
-  }
-
-  private getErrorMessage(responseText: string, status: number): string {
-    if (!responseText.trim()) {
-      return `生成失敗（HTTP ${status}）。`;
-    }
-
-    try {
-      const body = JSON.parse(responseText) as {
-        message?: string;
-        error?: string;
-      };
-
-      return body.message ?? body.error ?? `生成失敗（HTTP ${status}）。`;
-    } catch {
-      return responseText;
-    }
   }
 }

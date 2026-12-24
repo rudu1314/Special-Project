@@ -5,7 +5,21 @@
   </a>
 
   <nav class="site-navbar__links">
-    <button mat-raised-button>欄位1</button>
-    <button mat-raised-button routerLink="/login">登出</button>
+
+    @if (authService.currentUser(); as user) {
+      <span class="user-info">
+        {{ user.name }}
+        （{{ user.role }}）
+      </span>
+
+      <button mat-raised-button type="button" (click)="logout()">
+        登出
+      </button>
+    } @else {
+      <button mat-raised-button routerLink="/login">
+        登入
+      </button>
+    }
+
   </nav>
 </mat-toolbar>

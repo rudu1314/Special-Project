@@ -1,129 +1,143 @@
 <main class="create-page">
   <header class="page-header">
     <div>
-      <div class="eyebrow">FR-02 · COPY GENERATION</div>
-      <h1>商品文案生成</h1>
-      <p>根據商品資料與通路模板生成文案，確認後即可進入法規檢核。</p>
+      <h1>{{ copyTitle }}</h1>
+      <div class="copy-meta">
+        <span class="checked-badge">
+          <span aria-hidden="true">▣</span>
+          {{ copyStatus === 'DRAFT' ? '草稿' :
+            copyStatus === 'CHECKED' ? '已檢核' :
+            copyStatus === 'SUBMITTED' ? '待審核' :
+            copyStatus === 'REJECTED' ? '已退回' : copyStatus }}
+        </span>
+        <span>第 {{ version }} 版</span>
+        <span class="meta-dot" aria-hidden="true">・</span>
+        <span>匯入</span>
+      </div>
     </div>
+    <button
+      class="history-button"
+      type="button"
+      [routerLink]="['/copies-history']"
+      [queryParams]="{ copyId: copyId ?? editCopyId }"
+      [disabled]="copyId === null && editCopyId === null">
+      <span aria-hidden="true">◴</span> 版本紀錄
+    </button>
   </header>
 
-  @if (generationError) {
-    <div class="notice error" role="alert">
-      {{ generationError }}
-    </div>
-  }
-
-  @if (generationMessage && !isEditing) {
-    <div class="notice success" role="status">{{ generationMessage }}</div>
-  }
-
-  @if (isGenerating) {
-    <div class="notice loading" role="status">正在生成文案，請稍候……</div>
-  }
-
-  <div class="page-grid">
-    <section class="panel result-panel">
-      <div class="panel-heading">
-        <div>
-          <h2>生成文案</h2>
-          <p>以下為商品標題、賣點與描述。</p>
+  <div class="create-layout">
+    <section class="source-column">
+      <article class="content-card source-card">
+        <div class="source-heading">
+          <h2>原文</h2>
+          <div class="risk-summary" aria-label="檢核摘要">
+            <span class="risk-badge risk-high">
+              <span>!</span> 高風險 {{ highRiskCount }}
+            </span>
+            <span class="risk-badge risk-medium">
+              <span>▲</span> 中風險 {{ mediumRiskCount }}
+            </span>
+            <span class="risk-badge risk-hint">
+              <span>●</span> 提示 {{ lowRiskCount }}
+            </span>
+          </div>
         </div>
 
         @if (copyId !== null) {
           <span class="version-badge">第 {{ version }} 版</span>
         }
-      </div>
 
-      @if (copyId !== null) {
-        @if (isEditing) {
-          <div class="edit-fields">
-            <label>
-              商品標題
-              <input
-                type="text"
-                maxlength="100"
-                [value]="copyTitle"
-                (input)="updateTitle($any($event.target).value)"
-              />
-            </label>
-            @for (point of sellingPoints; track $index) {
+        @if (copyId !== null || isEditing) {
+          @if (isEditing) {
+            <div class="edit-fields">
               <label>
-                賣點 {{ $index + 1 }}
+                商品標題
                 <input
                   type="text"
-                  [value]="point"
-                  (input)="updatePoint($index, $any($event.target).value)"
+                  maxlength="100"
+                  [value]="copyTitle"
+                  (input)="updateTitle($any($event.target).value)"
                 />
               </label>
-            }
-            <label>
-              商品描述
-              <textarea
-                rows="6"
-                [value]="description"
-                (input)="updateDescription($any($event.target).value)"
-              ></textarea>
-            </label>
+              @for (point of sellingPoints; track $index) {
+                <label>
+                  賣點 {{ $index + 1 }}
+                  <input
+                    type="text"
+                    [value]="point"
+                    (input)="updatePoint($index, $any($event.target).value)"
+                  />
+                </label>
+              }
+              <label>
+                商品描述
+                <textarea
+                  rows="6"
+                  [value]="description"
+                  (input)="updateDescription($any($event.target).value)"
+                ></textarea>
+              </label>
+              <div class="edit-actions">
+                <button
+                  class="primary-action"
+                  type="button"
+                  (click)="saveNewVersion()"
+                  [disabled]="isSaving"
+                >
+                  {{ isSaving ? "儲存中……" : "儲存修改" }}
+                </button>
+                <button
+                  class="secondary-action"
+                  type="button"
+                  (click)="cancelEdit()"
+                  [disabled]="isSaving"
+                >
+                  取消
+                </button>
+              </div>
+            </div>
+          } @else {
+            <div class="result-content">
+              <section class="result-field">
+                <span class="field-label">商品標題</span>
+                <h3>{{ copyTitle }}</h3>
+              </section>
+
+              <section class="result-field">
+                <span class="field-label">商品賣點</span>
+                <div class="points-list">
+                  @for (point of sellingPoints; track $index) {
+                    <div class="point-item">
+                      <span class="point-number">{{ $index + 1 }}</span>
+                      <span>{{ point }}</span>
+                    </div>
+                  }
+                </div>
+              </section>
+
+              <section class="result-field">
+                <span class="field-label">商品描述</span>
+                <p class="description">{{ description }}</p>
+              </section>
+            </div>
             <div class="edit-actions">
-              <button
-                class="primary-action"
-                type="button"
-                (click)="saveNewVersion()"
-                [disabled]="isSaving"
-              >
-                {{ isSaving ? "儲存中……" : "儲存修改" }}
-              </button>
               <button
                 class="secondary-action"
                 type="button"
-                (click)="cancelEdit()"
-                [disabled]="isSaving"
+                (click)="beginEdit()"
               >
-                取消
+                ✎ 編輯文案
               </button>
             </div>
-          </div>
+          }
         } @else {
-          <div class="result-content">
-            <section class="result-field">
-              <span class="field-label">商品標題</span>
-              <h3>{{ copyTitle }}</h3>
-            </section>
-
-            <section class="result-field">
-              <span class="field-label">商品賣點</span>
-              <div class="points-list">
-                @for (point of sellingPoints; track $index) {
-                  <div class="point-item">
-                    <span class="point-number">{{ $index + 1 }}</span>
-                    <span>{{ point }}</span>
-                  </div>
-                }
-              </div>
-            </section>
-
-            <section class="result-field">
-              <span class="field-label">商品描述</span>
-              <p class="description">{{ description }}</p>
-            </section>
-          </div>
-          <div class="edit-actions">
-            <button
-              class="secondary-action"
-              type="button"
-              (click)="beginEdit()"
-            >
-              ✎ 編輯文案
-            </button>
+          <div class="empty-state">
+            <div class="empty-icon" aria-hidden="true">▤</div>
+            <strong>{{ isGenerating ? "正在產生文案" : "尚無生成結果" }}</strong>
+            <p>商品資料送入後，生成的文案會顯示在這裡。</p>
           </div>
         }
-      } @else {
-        <div class="empty-state">
-          <div class="empty-icon" aria-hidden="true">▤</div>
-          <strong>{{ isGenerating ? "正在產生文案" : "尚無生成結果" }}</strong>
-          <p>商品資料送入後，生成的文案會顯示在這裡。</p>
-        </div>
-      }
+      </article>
     </section>
 
     <aside class="panel info-panel">
@@ -148,9 +162,7 @@
         <div class="info-row">
           <span>生成狀態</span>
           <strong class="status">
-            {{
-              isGenerating ? "生成中" : copyId !== null ? "已生成" : "等待生成"
-            }}
+            {{ isGenerating ? "生成中" : copyId !== null ? "已生成" : "等待生成" }}
           </strong>
         </div>
       </div>
@@ -168,6 +180,36 @@
             前往法規檢核 →
           </button>
         }
+        @if (copyStatus === 'CHECKED') {
+          <p class="all-clear">檢核通過，可以送審。</p>
+        }
+        <div class="compliance-actions">
+          <button
+            class="outline-button"
+            type="button"
+            (click)="checkCompliance()"
+            [disabled]="copyId === null || isEditing || checking || submitting">
+            {{ checking ? '檢核中...' : '法規檢核' }}
+          </button>
+
+          @if (copyStatus === 'CHECKED') {
+            <button
+              class="outline-button"
+              type="button"
+              (click)="submitForReview()"
+              [disabled]="submitting || checking">
+              {{ submitting ? '送出中...' : '送出主管審核' }}
+            </button>
+          }
+
+          @if (copyStatus === 'DRAFT' && highRiskCount > 0) {
+            <p class="check-warning">尚有高風險項目，請修改文案後重新檢核。</p>
+          }
+
+          @if (copyStatus === 'SUBMITTED') {
+            <p class="check-success">文案已送出，等待主管審核。</p>
+          }
+        </div>
       </div>
     </aside>
   </div>
