@@ -38,6 +38,13 @@
   }
 }
 
+.header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
 button {
   border: 0;
   background: transparent;
@@ -177,6 +184,25 @@ button {
     font-size: 16px;
     line-height: 1;
   }
+}
+
+.mode-button {
+  padding: 8px 12px;
+  border: 1px solid #bdc9d9;
+  border-radius: 7px;
+  background: #fff;
+  color: #43536a;
+  font-size: 12px;
+  font-weight: 700;
+
+  &:hover { border-color: #7536e8; color: #6428d2; }
+  &:disabled { cursor: wait; opacity: .65; }
+}
+
+.load-error {
+  margin: 0 0 12px;
+  color: #b42318;
+  font-size: 13px;
 }
 
 .actions .add-button {

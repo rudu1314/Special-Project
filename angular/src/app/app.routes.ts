@@ -23,6 +23,10 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'products/:id/editor',
+    loadComponent: () => import('./pages/products/products-editor/products-editor.component').then(m => m.ProductsEditorComponent)
+  },
+  {
     path: 'products-editor',
     loadComponent: () =>
       import('./pages/products/products-editor/products-editor.component').then(
@@ -37,11 +41,19 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'copies/:id/create',
+    loadComponent: () => import('./pages/copies/copies-create/copies-create.component').then(m => m.CopiesCreateComponent)
+  },
+  {
     path: 'copies-create',
     loadComponent: () =>
       import('./pages/copies/copies-create/copies-create.component').then(
         (m) => m.CopiesCreateComponent,
       ),
+  },
+  {
+    path: 'copies/:id/import',
+    loadComponent: () => import('./pages/copies/copies-import/copies-import.component').then(m => m.CopiesImportComponent)
   },
   {
     path: 'copies-import',

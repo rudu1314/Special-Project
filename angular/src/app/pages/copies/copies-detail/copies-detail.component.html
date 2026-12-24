@@ -7,7 +7,9 @@
 
     <div class="header-actions">
       <button class="test-button" type="button" (click)="loadSampleData()">假資料</button>
-      <button class="test-button" type="button" (click)="clearTableForTest()">清空</button>
+      <button class="test-button" type="button" (click)="loadDatabaseData()" [disabled]="isLoading">
+        {{ isLoading ? '載入中…' : '載入資料' }}
+      </button>
       <button class="primary-button" type="button" routerLink="/copies-import">
         <span aria-hidden="true">＋</span>
         新增文案
@@ -28,6 +30,10 @@
 
     <span class="copy-count">共 {{ rows.length }} 筆</span>
   </section>
+
+  @if (loadError) {
+    <p class="load-error" role="alert">{{ loadError }}</p>
+  }
 
   <section class="table-card" aria-label="文案列表">
     <div class="table-scroll">
