@@ -1,4 +1,5 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 interface CopyImportData {
@@ -18,21 +19,53 @@ interface CopyImportEditResponse {
   data: CopyImportData;
 }
 
+interface ProductDetailsResponse {
+  id: number;
+  name: string;
+  category: string;
+  channel: string;
+}
+
 @Component({
   selector: 'app-copies-import',
   imports: [RouterLink],
   templateUrl: './copies-import.component.html',
   styleUrl: './copies-import.component.scss'
 })
-export class CopiesImportComponent implements OnDestroy {
+export class CopiesImportComponent implements OnInit, OnDestroy {
+  private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly productsApiUrl = 'http://localhost:8080/api/products';
 
   productId: number | null = null;
+  productName = '';
+  productCategory = '';
+  productChannel = '';
+  isLoadingProduct = false;
+  productLoadError = '';
 
   ngOnInit(): void {
     const id = this.route.snapshot.queryParamMap.get('productId');
-    this.productId = id ? Number(id) : null;
+    if (!id || !Number.isFinite(Number(id))) {
+      this.productLoadError = '請先從商品頁選擇商品。';
+      return;
+    }
+
+    this.productId = Number(id);
+    this.isLoadingProduct = true;
+    this.http.get<ProductDetailsResponse>(`${this.productsApiUrl}/${this.productId}`).subscribe({
+      next: product => {
+        this.productName = product.name;
+        this.productCategory = product.category;
+        this.productChannel = product.channel;
+        this.isLoadingProduct = false;
+      },
+      error: () => {
+        this.productLoadError = '無法載入商品資料，請確認後端服務與商品 ID。';
+        this.isLoadingProduct = false;
+      }
+    });
   }
   activeTab: 'template' | 'import' = 'template';
   selectedTemplate = 'ecommerce-v1';

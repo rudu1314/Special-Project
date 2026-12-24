@@ -23,9 +23,12 @@ interface CopyListItem {
 interface CopyApiResponse {
   id: number;
   productName: string;
-  title: string;
+  title: string | null;
   status: string;
   currentVersion: number;
+  sellingPoints?: string[] | null;
+  description?: string | null;
+  updatedAt?: string | null;
 }
 interface CopyVersionApiResponse {
   copyId: number;
@@ -55,12 +58,15 @@ export class CopiesDetailComponent implements OnInit {
 
   rows: CopyListItem[] = [];
   selectedCopy: CopyListItem | null = null;
+  isLoading = false;
+  loadError = '';
   rejectionReason = '';
   rejectionLoading = false;
   rejectionError = '';
   submittingCopyId: number | null = null;
 
   private readonly apiUrl = 'http://localhost:8080/copies/list';
+  private readonly copiesApiUrl = 'http://localhost:8080/api/copies';
   private readonly rowsStorageKey = 'copies-detail-rows';
   private readonly pendingCopiesKey = 'pendingCopiesImport';
 
@@ -131,6 +137,64 @@ export class CopiesDetailComponent implements OnInit {
       sellingPoints: [],
       description: ''
     };
+  }
+
+  loadDatabaseData(): void {
+    this.isLoading = true;
+    this.loadError = '';
+
+    this.http.get<CopyApiResponse[]>(this.copiesApiUrl).subscribe({
+      next: copies => {
+        this.rows = copies.map(copy => ({
+          id: copy.id,
+          productName: copy.productName ?? '',
+          title: copy.title ?? '',
+          status: this.displayStatus(copy.status),
+          version: `v${copy.currentVersion}`,
+          high: 0,
+          medium: 0,
+          hints: 0,
+          passed: copy.status === 'APPROVED' || copy.status === 'CHECKED',
+          updatedAt: copy.updatedAt ? this.formatDateTime(copy.updatedAt) : '',
+          sellingPoints: copy.sellingPoints ?? [],
+          description: copy.description ?? '',
+          isDatabaseRecord: true
+        }));
+        this.selectedCopy = null;
+        this.isLoading = false;
+        sessionStorage.removeItem(this.rowsStorageKey);
+      },
+      error: () => {
+        this.loadError = '無法載入資料庫文案，請確認後端服務正在執行。';
+        this.isLoading = false;
+      }
+    });
+  }
+
+  private displayStatus(status: string): string {
+    const statusMap: Record<string, string> = {
+      APPROVED: '已核准',
+      CHECKED: '已檢核',
+      DRAFT: '草稿',
+      SUBMITTED: '審核中',
+      REJECTED: '已退回'
+    };
+
+    return statusMap[status] ?? status;
+  }
+
+  private formatDateTime(value: string): string {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+
+    return new Intl.DateTimeFormat('zh-TW', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).format(date);
   }
 
   clearTableForTest(): void {
