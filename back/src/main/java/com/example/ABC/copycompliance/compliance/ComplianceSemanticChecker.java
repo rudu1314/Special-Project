@@ -43,6 +43,8 @@ private static final String SYSTEM_PROMPT = """
 5. field 只能是 TITLE、BULLET、DESCRIPTION；field 為 BULLET 時 bulletIndex 是第幾點（0 起算），否則填 null。
 6. 案例只能作為判斷參考，不能取代法規條文；不得把案例情節當成商品事實。
 7. 沒有發現任何風險時，回傳 {"findings": []}。
+8. 依各規則的適用條件與例外判斷。未提供完整包裝或事證時，不可直接認定標示缺漏或違規；需要確認時列 HINT。
+9. 附件通常詞句須核對品目、成分與註記，不可將附件所有詞句視為禁止使用。
 
 只輸出 JSON，不要加說明文字，格式如下：
 {"findings": [{"field": "DESCRIPTION", "bulletIndex": null, "matchedText": "原文中的風險片段",
@@ -63,13 +65,31 @@ this.llmJsonCaller = llmJsonCaller;
 * @return 已驗證、位置由後端算好的 findings；驗證不過的單筆已被丟棄
 */
 public List<ComplianceFinding> check(CopyText copy, String legalSummary, List<String> semanticRules) {
+List<List<String>> batches = new ArrayList<>();
+List<String> batch = new ArrayList<>();
+int size = 0;
+for (String rule : semanticRules == null ? List.<String>of() : semanticRules) {
+int length = rule == null ? 0 : rule.length();
+if (!batch.isEmpty() && (batch.size() >= 10 || size + length > 12000)) {
+batches.add(batch);
+batch = new ArrayList<>();
+size = 0;
+}
+batch.add(rule);
+size += length;
+}
+if (!batch.isEmpty() || batches.isEmpty()) batches.add(batch);
+List<ComplianceFinding> findings = new ArrayList<>();
+for (List<String> rules : batches) {
 LlmCheckResult result = llmJsonCaller.call(
 SYSTEM_PROMPT,
-buildUserPrompt(copy, legalSummary, semanticRules),
+buildUserPrompt(copy, legalSummary, rules),
 LlmOptions.forCheck(), // temperature 0，檢核要穩定
 LlmCheckResult.class,
 ComplianceSemanticChecker::isStructurallyValid);
-return locateAll(copy, result.findings());
+findings.addAll(locateAll(copy, result.findings()));
+}
+return ComplianceRuleChecker.deduplicate(findings);
 }
 
 /**

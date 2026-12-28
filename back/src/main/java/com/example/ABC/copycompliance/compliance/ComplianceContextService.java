@@ -102,15 +102,7 @@ public class ComplianceContextService {
                     "此商品類別尚未關聯法規條文；本次未呼叫 LLM。請先完成該類別的法規資料設定。");
         }
 
-        List<ComplianceRuleChecker.Rule> rules = ruleRepository
-                .findByCategory_IdAndEnabledTrueOrderByIdAsc(categoryId).stream()
-                .map(r -> new ComplianceRuleChecker.Rule(r.getRuleCode(), r.getMatchType(), r.getPattern(),
-                        r.getRiskLevel(), r.getLegalBasis(), r.getReason(), r.getSuggestion()))
-                .toList();
-        String relevanceText = copyText(copy) + " " + rules.stream()
-                .map(r -> nullToEmpty(r.pattern()) + " " + nullToEmpty(r.reason()) + " " + nullToEmpty(r.legalBasis()))
-                .reduce("", (a, b) -> a + " " + b);
-        Set<String> terms = terms(relevanceText);
+        Set<String> terms = terms(copyText(copy));
 
         List<LawArticleEntity> selectedArticles = allArticles.stream()
                 .sorted(Comparator.<LawArticleEntity>comparingInt(a -> relevanceScore(

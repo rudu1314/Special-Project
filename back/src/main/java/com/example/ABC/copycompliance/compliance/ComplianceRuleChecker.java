@@ -74,12 +74,11 @@ public class ComplianceRuleChecker {
         return semanticRules(null);
     }
 
-    /** 只帶入所選品類的語意規則，並限制數量以控制 LLM 輸入長度。 */
+    /** 載入所選品類所有啟用中的語意規則，由語意層分批檢核。 */
     public List<String> semanticRules(Long categoryId) {
         return loadRules(categoryId).stream()
                 .filter(r -> "SEMANTIC".equals(r.matchType()))
                 .map(r -> r.pattern() + "（" + r.legalBasis() + "，列 " + r.riskLevel() + "）")
-                .limit(15)
                 .toList();
     }
 
