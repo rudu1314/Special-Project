@@ -45,6 +45,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/copies/copies-create/copies-create.component').then(m => m.CopiesCreateComponent)
   },
   {
+  path: 'copies-edit',
+  loadComponent: () =>
+    import('./pages/copies/copies-edit/copies-edit.component')
+      .then(m => m.CopiesEditComponent)
+},
+  {
     path: 'copies-create',
     loadComponent: () =>
       import('./pages/copies/copies-create/copies-create.component').then(
