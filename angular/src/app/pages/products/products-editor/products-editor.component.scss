@@ -425,3 +425,33 @@ dd {
     box-shadow: 0 8px 24px rgb(23 43 69 / 28%);
 }
 .save-toast button { border: 0; background: transparent; color: #d8c8ff; font: inherit; cursor: pointer; }
+/* 商品基本資料：欄位高度與位置統一 */
+
+/* 品類、目標通路 */
+.product-form > .form-row:first-child {
+    align-items: start;
+}
+
+.field-select {
+    align-content: start;
+}
+
+.field-select select {
+    height: 56px;
+}
+
+/* 規格、產地 */
+.product-form > .form-row:nth-child(3) {
+    align-items: start;
+}
+
+.product-form > .form-row:nth-child(3) .field-group {
+    align-content: start;
+    grid-template-rows: auto 50px auto;
+}
+
+.product-form > .form-row:nth-child(3) .field-group input {
+    width: 100%;
+    height: 50px;
+    min-height: 50px;
+}
