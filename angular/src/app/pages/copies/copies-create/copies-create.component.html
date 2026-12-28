@@ -73,11 +73,11 @@
           </div>
         } @else {
           <div class="copy-preview" aria-label="文案檢核結果">
-            <p>{{ copyTitle }}</p>
+            <p>@for (segment of segmentsFor('TITLE', null, copyTitle); track $index) {<span [class.marked-high]="segment.level === 'high'" [class.marked-medium]="segment.level === 'medium'" [class.marked-hint]="segment.level === 'hint'">{{ segment.text }}</span>}</p>
             @for (point of sellingPoints; track $index; let i = $index) {
-              <p><span [class.marked-medium]="i === 0" [class.marked-hint]="i === 1">{{ point }}</span></p>
+              <p>@for (segment of segmentsFor('BULLET', i, point); track $index) {<span [class.marked-high]="segment.level === 'high'" [class.marked-medium]="segment.level === 'medium'" [class.marked-hint]="segment.level === 'hint'">{{ segment.text }}</span>}</p>
             }
-            <p>{{ description }}</p>
+            <p>@for (segment of segmentsFor('DESCRIPTION', null, description); track $index) {<span [class.marked-high]="segment.level === 'high'" [class.marked-medium]="segment.level === 'medium'" [class.marked-hint]="segment.level === 'hint'">{{ segment.text }}</span>}</p>
           </div>
           <p class="keyboard-hint"><span aria-hidden="true">☝</span> 標色字句可以點選或用 Tab 鍵移動，會顯示違反的法規與原因，並在檢核結果中定位說明。</p>
           <button class="outline-button edit-button" type="button" (click)="beginEdit()"><span aria-hidden="true">✎</span> 編輯</button>
@@ -105,14 +105,26 @@
     <aside class="review-column" aria-labelledby="review-title">
       <section class="content-card review-card">
         <h2 id="review-title">檢核結果與建議</h2>
+        @if (reviewState === 'idle') {
+          <p class="review-state">尚未檢核。按下方「LLM 檢核」，會用目前的標題、賣點與描述呼叫 LLM 檢核，結果會顯示在這裡。</p>
+        }
+        @if (reviewState === 'checking') {
+          <p class="review-state">LLM 檢核中，請稍候…</p>
+        }
+        @if (reviewState === 'error') {
+          <p class="review-state review-error">{{ reviewError }}</p>
+        }
+        @if (reviewStale && reviewState === 'done') {
+          <p class="review-state review-stale">文案已修改，以下是修改前的 LLM 檢核結果，請重新檢核。</p>
+        }
         @for (issue of issues; track issue.id) {
-          <article class="issue-card" [class.issue-high]="issue.level === 'high'" [class.issue-medium]="issue.level === 'medium'">
+          <article class="issue-card" [class.issue-high]="issue.level === 'high'" [class.issue-medium]="issue.level === 'medium'" [class.issue-hint]="issue.level === 'hint'">
             <div class="issue-heading">
-              <span class="risk-badge" [class.risk-high]="issue.level === 'high'" [class.risk-medium]="issue.level === 'medium'">
-                <span>{{ issue.level === 'high' ? '!' : '▲' }}</span> {{ issue.level === 'high' ? '高風險' : '中風險' }}
+              <span class="risk-badge" [class.risk-high]="issue.level === 'high'" [class.risk-medium]="issue.level === 'medium'" [class.risk-hint]="issue.level === 'hint'">
+                <span>{{ issue.level === 'high' ? '!' : issue.level === 'medium' ? '▲' : '●' }}</span> {{ issue.level === 'high' ? '高風險' : issue.level === 'medium' ? '中風險' : '提示' }}
               </span>
               <strong>「{{ issue.phrase }}」</strong>
-              <span class="rule-label">規則</span>
+              <span class="rule-label">LLM 檢核</span>
             </div>
             <dl class="issue-details">
               <dt>條文依據</dt><dd>{{ issue.rule }}</dd>
@@ -122,13 +134,25 @@
               <strong><span aria-hidden="true">●</span> 改寫建議</strong>
               <p>{{ issue.suggestion }}</p>
             </div>
-            <button class="outline-button modify-button" type="button" (click)="applySuggestion(issue.id)">
-              <span aria-hidden="true">✎</span> 修改這裡
+            <button class="outline-button modify-button" type="button" (click)="applySuggestion(issue.id)"
+              [disabled]="rewritingIssueId !== null || checking">
+              <span aria-hidden="true">✎</span> {{ rewritingIssueId === issue.id ? (rewriteWaitSeconds > 0 ? '等待額度恢復 ' + rewriteWaitSeconds + ' 秒' : 'AI 修改中...') : '直接幫我修改' }}
             </button>
           </article>
         }
-        @if (issues.length === 0) {
-          <p class="all-clear">檢核問題已處理完成。</p>
+        @if (reviewState === 'done' && issues.length === 0) {
+          <p class="all-clear">LLM 檢核完成，未發現風險項目。</p>
+        }
+        @if (rewriteError) {
+          <p class="review-state review-error">{{ rewriteError }}</p>
+        }
+        @if (lastRewrite) {
+          <p class="review-note">已直接修改該欄位，該筆風險已移除。確認內容後可重新 LLM 檢核整體結果。
+            <button class="outline-button undo-rewrite-button" type="button" (click)="undoRewrite()">復原上次修改</button>
+          </p>
+        }
+        @if (reviewNote) {
+          <p class="review-note">{{ reviewNote }}</p>
         }
         <div class="compliance-actions">
 
@@ -136,8 +160,8 @@
     class="outline-button"
     type="button"
     (click)="checkCompliance()"
-    [disabled]="copyId === null || isEditing || checking || submitting">
-    {{ checking ? '檢核中...' : '法規檢核' }}
+    [disabled]="checking || submitting">
+    {{ checking ? 'LLM 檢核中...' : reviewState === 'error' ? '重新 LLM 檢核' : 'LLM 檢核' }}
   </button>
 
   @if (copyStatus === 'CHECKED') {
@@ -150,7 +174,7 @@
     </button>
   }
 
-  @if (copyStatus === 'DRAFT' && highRiskCount > 0) {
+  @if (reviewState === 'done' && !reviewStale && highRiskCount > 0) {
     <p class="check-warning">
       尚有高風險項目，請修改文案後重新檢核。
     </p>

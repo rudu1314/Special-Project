@@ -130,6 +130,11 @@ button { font: inherit; cursor: pointer; }
 .issue-card:last-child { margin-bottom: 0; }
 .issue-high { border-left-color: #c83d32; }
 .issue-medium { border-left-color: #ad741f; }
+.issue-hint { border-left-color: #a78036; }
+.review-state { margin: 0 0 16px; padding: 14px 16px; border-radius: 8px; background: #eef5ff; color: #344154; font-size: 14px; line-height: 1.6; }
+.review-error { background: #ffe0dc; color: #a32820; }
+.review-stale { background: #ffebc9; color: #7a5410; }
+.review-note { margin: 12px 0 0; color: #697487; font-size: 12px; line-height: 1.6; }
 .issue-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; font-size: 13px; }
 .issue-heading > strong { color: #172b45; }
 .rule-label { margin-left: auto; color: #596578; }
@@ -140,6 +145,7 @@ button { font: inherit; cursor: pointer; }
 .suggestion strong { display: block; font-size: 13px; }
 .suggestion p { margin: 5px 0 0; font-size: 13px; line-height: 1.55; }
 .modify-button { min-height: 36px; font-size: 13px; }
+.undo-rewrite-button { min-height: 30px; margin-left: 8px; font-size: 12px; }
 .all-clear { margin: 0; padding: 18px; border-radius: 8px; background: #e6f5ec; color: #28613d; font-size: 14px; }
 
 @media (max-width: 1050px) {
