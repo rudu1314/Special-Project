@@ -168,6 +168,21 @@ function markCopyChanged() {
   status.textContent = '文案已修改，請按「開始檢核」重新檢核。';
 }
 
+
+// AI 限流（HTTP 503）自動重試：倒數等待額度恢復後重送，最多 2 次。
+async function fetchWithRateLimitRetry(url, init, label, statusEl) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, init);
+    if (res.status !== 503 || attempt >= 2) return res;
+    for (let wait = 25; wait > 0; wait--) {
+      if (init && init.signal && init.signal.aborted) return res;
+      if (statusEl) statusEl.textContent = 'AI 額度忙碌中，' + wait + ' 秒後自動重試' + label + '（第 ' + (attempt + 1) + ' 次）…';
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    if (statusEl) statusEl.textContent = '正在重新' + label + '…';
+  }
+}
+
 async function check() {
   const btn = document.getElementById('checkBtn');
   const result = document.getElementById('result');
@@ -189,12 +204,12 @@ async function check() {
   status.textContent = '正在呼叫後端執行檢核…';
 
   try {
-    const res = await fetch('/api/v1/compliance/check', {
+    const res = await fetchWithRateLimitRetry('/api/v1/compliance/check', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
       signal: controller.signal
-    });
+    }, '檢核', status);
     const data = await res.json().catch(() => ({}));
     if (requestId !== checkRequestId) return;
     if (!res.ok) {
@@ -310,10 +325,10 @@ async function submitImportFile() {
   status.textContent = '正在讀取文件並整理欄位，請稍候…';
 
   try {
-    const response = await fetch('/api/v1/compliance/import', {
+    const response = await fetchWithRateLimitRetry('/api/v1/compliance/import', {
       method: 'POST',
       body: formData
-    });
+    }, '匯入文檔', status);
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.message || '文件匯入失敗（HTTP ' + response.status + '）');
 
@@ -369,11 +384,11 @@ async function rewriteAll() {
   button.textContent = 'AI 修改中…';
   status.textContent = 'AI 正在改寫文案，請稍候…';
   try {
-    const res = await fetch('/api/v1/compliance/rewrite-all', {
+    const res = await fetchWithRateLimitRetry('/api/v1/compliance/rewrite-all', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input)
-    });
+    }, 'AI 修改', status);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.message || 'AI 修改失敗（HTTP ' + res.status + '）');
     if (typeof data.title !== 'string' || !Array.isArray(data.bullets) || typeof data.description !== 'string')
