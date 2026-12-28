@@ -260,7 +260,7 @@ export class LlmComponent implements OnInit {
     this.categoryStatus = 'AI 正在依商品名稱與描述判斷類別…';
     try {
       const token = localStorage.getItem('abc_jwt_token');
-      const response = await fetch('http://localhost:8080/api/v1/categories/classify', {
+      const response = await this.fetchWithRateLimitRetry('http://localhost:8080/api/v1/categories/classify', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -270,7 +270,7 @@ export class LlmComponent implements OnInit {
           productName: this.title,
           description: this.description,
         }),
-      });
+      }, 'AI 協助判斷');
       const data = await response.json().catch(() => ({}));
       if (!response.ok)
         throw new Error(data.message || `分類失敗（HTTP ${response.status}）`);
@@ -359,6 +359,29 @@ export class LlmComponent implements OnInit {
     this.status = '文案已修改，請按「開始檢核」重新檢核。';
   }
 
+  /**
+   * AI 限流（HTTP 503）自動重試：檢核與改寫共用每分鐘額度，
+   * 被擋時倒數等待額度恢復後重送，最多 2 次，不用使用者一直手動按。
+   */
+  private async fetchWithRateLimitRetry(
+    url: string,
+    init: RequestInit,
+    label: string,
+    onWait?: (message: string) => void,
+  ): Promise<Response> {
+    const show = onWait ?? ((message: string) => (this.status = message));
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(url, init);
+      if (res.status !== 503 || attempt >= 2) return res;
+      for (let wait = 25; wait > 0; wait--) {
+        if ((init.signal as AbortSignal | undefined)?.aborted) return res;
+        show(`AI 額度忙碌中，${wait} 秒後自動重試${label}（第 ${attempt + 1} 次）…`);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      show(`正在重新${label}…`);
+    }
+  }
+
   async check(): Promise<void> {
     const input = this.readCopyInput();
     if (!input.categoryId) {
@@ -390,16 +413,18 @@ export class LlmComponent implements OnInit {
     this.result = null;
     this.status = '正在呼叫後端執行檢核…';
     try {
-      const res = await fetch('/api/v1/compliance/check', {
+      const res = await this.fetchWithRateLimitRetry('/api/v1/compliance/check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
         signal: controller.signal,
-      });
+      }, '檢核');
       const data = await res.json().catch(() => ({}));
       if (requestId !== this.checkRequestId) return;
       if (!res.ok) {
-        this.error = `檢核失敗（HTTP ${res.status}）：${data.message || '未知錯誤'}`;
+        this.error = res.status === 503
+          ? 'AI 額度還沒恢復（檢核與改寫共用每分鐘額度，已自動重試 2 次），請等約 1 分鐘後再按「開始檢核」。'
+          : `檢核失敗（HTTP ${res.status}）：${data.message || '未知錯誤'}`;
         return;
       }
       this.result = data as CheckResult;
@@ -444,11 +469,11 @@ export class LlmComponent implements OnInit {
     this.rewriting = true;
     this.status = 'AI 正在改寫文案，請稍候…';
     try {
-      const res = await fetch('/api/v1/compliance/rewrite-all', {
+      const res = await this.fetchWithRateLimitRetry('/api/v1/compliance/rewrite-all', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
-      });
+      }, 'AI 修改');
       const data = await res.json().catch(() => ({}));
       if (!res.ok)
         throw new Error(data.message || `AI 修改失敗（HTTP ${res.status}）`);
@@ -554,10 +579,15 @@ export class LlmComponent implements OnInit {
     this.importing = true;
     this.importStatus = '正在讀取文件並整理欄位，請稍候…';
     try {
-      const response = await fetch('/api/v1/compliance/import', {
-        method: 'POST',
-        body: formData,
-      });
+      const response = await this.fetchWithRateLimitRetry(
+        '/api/v1/compliance/import',
+        {
+          method: 'POST',
+          body: formData,
+        },
+        '匯入文檔',
+        (message) => (this.importStatus = message),
+      );
       const data = await response.json().catch(() => ({}));
       if (!response.ok)
         throw new Error(

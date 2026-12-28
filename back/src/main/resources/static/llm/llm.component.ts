@@ -144,6 +144,19 @@ export class LlmComponent {
     this.description = '以新鮮水果低溫發酵製成，口感清爽，適合日常飲用。';
   }
 
+  // AI 限流（HTTP 503）自動重試：倒數等待額度恢復後重送，最多 2 次。
+  private async fetchWithRateLimitRetry(url: string, init: RequestInit): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(url, init);
+      if (res.status !== 503 || attempt >= 2) return res;
+      for (let wait = 25; wait > 0; wait--) {
+        this.error = `AI 額度忙碌中，${wait} 秒後自動重試檢核（第 ${attempt + 1} 次）…`;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      this.error = '';
+    }
+  }
+
   async check(): Promise<void> {
     const bullets = this.bulletsText.split('\n').map(s => s.trim()).filter(Boolean);
     this.submitted = { title: this.title, bullets, description: this.description };
@@ -151,7 +164,7 @@ export class LlmComponent {
     this.error = '';
     this.result = null;
     try {
-      const res = await fetch('/api/v1/compliance/check', {
+      const res = await this.fetchWithRateLimitRetry('/api/v1/compliance/check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(this.submitted),
