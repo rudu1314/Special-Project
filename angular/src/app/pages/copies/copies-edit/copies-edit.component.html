@@ -1,7 +1,7 @@
 <main class="create-page">
-  <header class="page-header">
+  <header class="create-header">
     <div>
-      <h1>{{ copyTitle }}</h1>
+      <h1>台南青仁黑豆茶</h1>
       <div class="copy-meta">
         <span class="checked-badge">
           <span aria-hidden="true">▣</span>
@@ -51,158 +51,279 @@
           </div>
         </div>
 
-        @if (copyId !== null) {
-          <span class="version-badge">第 {{ version }} 版</span>
-        }
+        @if (isEditing) {
+          <div class="edit-form">
+            <label class="edit-field" for="edit-title">
+              <span>標題 *</span>
+              <input
+                id="edit-title"
+                type="text"
+                maxlength="100"
+                [value]="copyTitle"
+                (input)="updateTitle($any($event.target).value)"
+              />
+              <small>{{ copyTitle.length }} / 100</small>
+            </label>
 
-        @if (copyId !== null || isEditing) {
-          @if (isEditing) {
-            <div class="edit-fields">
-              <label>
-                商品標題
-                <input
-                  type="text"
-                  maxlength="100"
-                  [value]="copyTitle"
-                  (input)="updateTitle($any($event.target).value)"
-                />
-              </label>
-              @for (point of sellingPoints; track $index) {
-                <label>
-                  賣點 {{ $index + 1 }}
+            <section class="edit-points" aria-labelledby="edit-points-heading">
+              <h3 id="edit-points-heading">賣點</h3>
+              @for (point of sellingPoints; track $index; let i = $index) {
+                <label class="edit-field point-field" [for]="'edit-point-' + i">
+                  <span>賣點 {{ i + 1 }} *</span>
                   <input
+                    [id]="'edit-point-' + i"
                     type="text"
+                    maxlength="100"
                     [value]="point"
-                    (input)="updatePoint($index, $any($event.target).value)"
+                    (input)="updatePoint(i, $any($event.target).value)"
                   />
+                  <small>{{ point.length }} / 100</small>
                 </label>
               }
-              <label>
-                商品描述
-                <textarea
-                  rows="6"
-                  [value]="description"
-                  (input)="updateDescription($any($event.target).value)"
-                ></textarea>
-              </label>
-              <div class="edit-actions">
-                <button
-                  class="primary-action"
-                  type="button"
-                  (click)="saveNewVersion()"
-                  [disabled]="isSaving"
-                >
-                  {{ isSaving ? "儲存中……" : "儲存修改" }}
-                </button>
-                <button
-                  class="secondary-action"
-                  type="button"
-                  (click)="cancelEdit()"
-                  [disabled]="isSaving"
-                >
-                  取消
-                </button>
-              </div>
-            </div>
-          } @else {
-            <div class="result-content">
-              <section class="result-field">
-                <span class="field-label">商品標題</span>
-                <h3>{{ copyTitle }}</h3>
-              </section>
+            </section>
 
-              <section class="result-field">
-                <span class="field-label">商品賣點</span>
-                <div class="points-list">
-                  @for (point of sellingPoints; track $index) {
-                    <div class="point-item">
-                      <span class="point-number">{{ $index + 1 }}</span>
-                      <span>{{ point }}</span>
-                    </div>
-                  }
-                </div>
-              </section>
-
-              <section class="result-field">
-                <span class="field-label">商品描述</span>
-                <p class="description">{{ description }}</p>
-              </section>
-            </div>
+            <label
+              class="edit-field description-edit-field"
+              for="edit-description"
+            >
+              <span>描述 *</span>
+              <textarea
+                id="edit-description"
+                rows="6"
+                [value]="description"
+                (input)="updateDescription($any($event.target).value)"
+              ></textarea>
+            </label>
             <div class="edit-actions">
               <button
-                class="secondary-action"
+                class="save-version-button"
                 type="button"
-                (click)="beginEdit()"
+                (click)="saveNewVersion()"
               >
-                ✎ 編輯文案
+                <span aria-hidden="true">▣</span> 儲存新版本
+              </button>
+              <button
+                class="cancel-edit-button"
+                type="button"
+                (click)="cancelEdit()"
+              >
+                取消
               </button>
             </div>
-          }
-        } @else {
-          <div class="empty-state">
-            <div class="empty-icon" aria-hidden="true">▤</div>
-            <strong>{{
-              isGenerating ? "正在產生文案" : "尚無生成結果"
-            }}</strong>
-            <p>商品資料送入後，生成的文案會顯示在這裡。</p>
           </div>
+        } @else {
+          <div class="copy-preview" aria-label="文案檢核結果">
+            <p>
+              @for (
+                segment of segmentsFor("TITLE", null, copyTitle);
+                track $index
+              ) {
+                <span
+                  [class.marked-high]="segment.level === 'high'"
+                  [class.marked-medium]="segment.level === 'medium'"
+                  [class.marked-hint]="segment.level === 'hint'"
+                  >{{ segment.text }}</span
+                >
+              }
+            </p>
+            @for (point of sellingPoints; track $index; let i = $index) {
+              <p>
+                @for (
+                  segment of segmentsFor("BULLET", i, point);
+                  track $index
+                ) {
+                  <span
+                    [class.marked-high]="segment.level === 'high'"
+                    [class.marked-medium]="segment.level === 'medium'"
+                    [class.marked-hint]="segment.level === 'hint'"
+                    >{{ segment.text }}</span
+                  >
+                }
+              </p>
+            }
+            <p>
+              @for (
+                segment of segmentsFor("DESCRIPTION", null, description);
+                track $index
+              ) {
+                <span
+                  [class.marked-high]="segment.level === 'high'"
+                  [class.marked-medium]="segment.level === 'medium'"
+                  [class.marked-hint]="segment.level === 'hint'"
+                  >{{ segment.text }}</span
+                >
+              }
+            </p>
+          </div>
+          <p class="keyboard-hint">
+            <span aria-hidden="true">☝</span>
+            標色字句可以點選或用 Tab
+            鍵移動，會顯示違反的法規與原因，並在檢核結果中定位說明。
+          </p>
+          <button
+            class="outline-button edit-button"
+            type="button"
+            (click)="beginEdit()"
+          >
+            <span aria-hidden="true">✎</span> 編輯
+          </button>
         }
+
+        <section class="auxiliary-card product-image-card">
+          <div class="auxiliary-heading">
+            <h3>商品圖</h3>
+            <label class="outline-button upload-button" for="product-image">
+              <span aria-hidden="true">⇧</span> 上傳商品圖
+            </label>
+            <input
+              id="product-image"
+              class="file-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              (change)="onImageSelected($event)"
+            />
+          </div>
+          <p>
+            可以附一張商品圖（JPEG、PNG、WebP，5 MB
+            以內），檢核時會一併檢查圖上的文字與畫面，例如醫療意象。
+          </p>
+          @if (imageName) {
+            <span class="selected-file">已選擇：{{ imageName }}</span>
+          }
+        </section>
+
+        <section class="auxiliary-card prompt-card">
+          <h3>圖文 prompt</h3>
+          <p>主管核准後，可以用定稿的標題與賣點產生圖文 prompt。</p>
+        </section>
       </article>
     </section>
 
-    <aside class="panel info-panel">
-      <div class="panel-heading">
-        <div>
-          <h2>生成資訊</h2>
-          <p>本次文案使用的商品資訊。</p>
-        </div>
-      </div>
+    <aside class="review-column" aria-labelledby="review-title">
+      <section class="content-card review-card">
+        <h2 id="review-title">檢核結果與建議</h2>
 
-      <div class="info-list">
-        <div class="info-row">
-          <span>商品 ID</span>
-          <strong>{{ selectedProductId ?? "尚未選擇" }}</strong>
-        </div>
+        @if (reviewState === "idle") {
+          <p class="review-state">
+            尚未檢核。按下方「LLM 檢核」，會用目前的標題、賣點與描述呼叫 LLM
+            檢核，結果會顯示在這裡。
+          </p>
+        }
 
-        <div class="info-row">
-          <span>目標通路</span>
-          <strong>{{ selectedChannel || "尚未選擇" }}</strong>
-        </div>
+        @if (reviewState === "checking") {
+          <p class="review-state">LLM 檢核中，請稍候…</p>
+        }
 
-        <div class="info-row">
-          <span>生成狀態</span>
-          <strong class="status">
-            {{
-              isGenerating ? "生成中" : copyId !== null ? "已生成" : "等待生成"
-            }}
-          </strong>
-        </div>
-      </div>
+        @if (reviewState === "error") {
+          <p class="review-state review-error">{{ reviewError }}</p>
+        }
 
-      <div class="next-step">
-        <h3>下一步</h3>
-        <p>確認文案內容後，交由法規檢核流程處理。</p>
-        @if (copyId !== null && !isEditing && !isSaving) {
-          <button
-            class="primary-action next-action"
-            type="button"
-            routerLink="/"
-            [queryParams]="{ copyId: copyId }"
+        @if (reviewStale && reviewState === "done") {
+          <p class="review-state review-stale">
+            文案已修改，以下是修改前的 LLM 檢核結果，請重新檢核。
+          </p>
+        }
+
+        @for (issue of issues; track issue.id) {
+          <article
+            class="issue-card"
+            [class.issue-high]="issue.level === 'high'"
+            [class.issue-medium]="issue.level === 'medium'"
+            [class.issue-hint]="issue.level === 'hint'"
           >
-            前往法規檢核 →
-          </button>
+            <div class="issue-heading">
+              <span
+                class="risk-badge"
+                [class.risk-high]="issue.level === 'high'"
+                [class.risk-medium]="issue.level === 'medium'"
+                [class.risk-hint]="issue.level === 'hint'"
+              >
+                <span>{{
+                  issue.level === "high"
+                    ? "!"
+                    : issue.level === "medium"
+                      ? "▲"
+                      : "●"
+                }}</span>
+                {{
+                  issue.level === "high"
+                    ? "高風險"
+                    : issue.level === "medium"
+                      ? "中風險"
+                      : "提示"
+                }}
+              </span>
+              <strong>「{{ issue.phrase }}」</strong>
+              <span class="rule-label">LLM 檢核</span>
+            </div>
+            <dl class="issue-details">
+              <dt>條文依據</dt>
+              <dd>{{ issue.rule }}</dd>
+              <dt>理由</dt>
+              <dd>{{ issue.reason }}</dd>
+            </dl>
+            <div class="suggestion">
+              <strong><span aria-hidden="true">●</span> 改寫建議</strong>
+              <p>{{ issue.suggestion }}</p>
+            </div>
+            <button
+              class="outline-button modify-button"
+              type="button"
+              (click)="applySuggestion(issue.id)"
+              [disabled]="rewritingIssueId !== null || checking"
+            >
+              <span aria-hidden="true">✎</span>
+              {{
+                rewritingIssueId === issue.id
+                  ? rewriteWaitSeconds > 0
+                    ? "等待額度恢復 " + rewriteWaitSeconds + " 秒"
+                    : "AI 修改中..."
+                  : "直接幫我修改"
+              }}
+            </button>
+          </article>
         }
-        @if (copyStatus === "CHECKED") {
-          <p class="all-clear">檢核通過，可以送審。</p>
+
+        @if (reviewState === "done" && issues.length === 0) {
+          <p class="all-clear">LLM 檢核完成，未發現風險項目。</p>
         }
+
+        @if (rewriteError) {
+          <p class="review-state review-error">{{ rewriteError }}</p>
+        }
+
+        @if (lastRewrite) {
+          <p class="review-note">
+            已直接修改該欄位，該筆風險已移除。確認內容後可重新 LLM
+            檢核整體結果。
+            <button
+              class="outline-button undo-rewrite-button"
+              type="button"
+              (click)="undoRewrite()"
+            >
+              復原上次修改
+            </button>
+          </p>
+        }
+
+        @if (reviewNote) {
+          <p class="review-note">{{ reviewNote }}</p>
+        }
+
         <div class="compliance-actions">
           <button
             class="outline-button"
             type="button"
             (click)="checkCompliance()"
-            [disabled]="copyId === null || isEditing || checking || submitting"
+            [disabled]="checking || submitting"
           >
-            {{ checking ? "檢核中..." : "法規檢核" }}
+            {{
+              checking
+                ? "LLM 檢核中..."
+                : reviewState === "error"
+                  ? "重新 LLM 檢核"
+                  : "LLM 檢核"
+            }}
           </button>
 
           @if (copyStatus === "CHECKED") {
@@ -216,7 +337,7 @@
             </button>
           }
 
-          @if (copyStatus === "DRAFT" && highRiskCount > 0) {
+          @if (reviewState === "done" && !reviewStale && highRiskCount > 0) {
             <p class="check-warning">尚有高風險項目，請修改文案後重新檢核。</p>
           }
 
@@ -224,7 +345,7 @@
             <p class="check-success">文案已送出，等待主管審核。</p>
           }
         </div>
-      </div>
+      </section>
     </aside>
   </div>
 </main>

@@ -2,6 +2,39 @@ import { Component, OnInit } from '@angular/core';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 
+interface ReviewIssue {
+  id: number;
+  level: 'high' | 'medium' | 'hint';
+  phrase: string;
+  rule: string;
+  reason: string;
+  suggestion: string;
+  field: 'TITLE' | 'BULLET' | 'DESCRIPTION';
+  bulletIndex: number | null;
+  start: number;
+  end: number;
+}
+
+/** 後端 LLM 檢核（POST /api/v1/compliance/check）回傳格式，與 llm 頁共用同一支 API。 */
+interface LlmCheckResponse {
+  hasIssues: boolean;
+  submittable: boolean;
+  summary: { high: number; medium: number; hint: number };
+  findings: Array<{
+    field: 'TITLE' | 'BULLET' | 'DESCRIPTION';
+    bulletIndex: number | null;
+    matchedText: string;
+    start: number;
+    end: number;
+    riskLevel: 'HIGH' | 'MEDIUM' | 'HINT';
+    legalBasis: string;
+    reason: string;
+    suggestion: string | null;
+  }>;
+  disclaimer: string;
+  categoryName?: string;
+}
+
 interface CopyVersionApiResponse {
   copyId: number;
   productId: number;
@@ -11,12 +44,16 @@ interface CopyVersionApiResponse {
   description: string;
 }
 
-interface CopySaveResponse {
+interface CopyUpdateResponse {
   id: number;
   currentVersion: number;
   status: string;
 }
-
+interface CopyCreateResponse {
+  id: number;
+  currentVersion: number;
+  status: string;
+}
 interface CopyCheckApiResponse {
   copyId: number;
   versionNo: number;
@@ -40,8 +77,6 @@ interface CopyCheckApiResponse {
   styleUrl: './copies-edit.component.scss',
 })
 export class CopiesEditComponent implements OnInit {
-  private readonly apiUrl = 'http://localhost:8080/copies';
-
   copyTitle = '台南青仁黑豆茶｜豆香濃';
   sellingPoints = [
     '醫師推薦，排毒養顏',
@@ -55,12 +90,11 @@ export class CopiesEditComponent implements OnInit {
   copyId: number | null = null;
   productId: number | null = null;
   editCopyId: number | null = null;
-  selectedChannel = '';
+
+  loading = false;
+  saving = false;
   copyStatus = 'DRAFT';
 
-  isGenerating = false;
-  isEditing = false;
-  isSaving = false;
   checking = false;
   submitting = false;
 
@@ -68,11 +102,34 @@ export class CopiesEditComponent implements OnInit {
   mediumRiskCount = 0;
   lowRiskCount = 0;
 
+  // LLM 檢核狀態：idle 尚未檢核 / checking 檢核中 / done 已完成 / error 失敗可重試
+  categoryId: number | null = null;
+  reviewState: 'idle' | 'checking' | 'done' | 'error' = 'idle';
+  reviewError = '';
+  reviewNote = '';
+  reviewStale = false;
+  private checkSeq = 0;
+
+  // AI 直接修改（單一欄位改寫）狀態
+  rewritingIssueId: number | null = null;
+  rewriteWaitSeconds = 0;
+  rewriteError = '';
+  lastRewrite: {
+    field: 'TITLE' | 'BULLET' | 'DESCRIPTION';
+    bulletIndex: number | null;
+    previous: string;
+    applied: string;
+    issue: ReviewIssue;
+  } | null = null;
   private savedCopy = {
     title: this.copyTitle,
     points: [...this.sellingPoints],
     description: this.description,
   };
+
+  isEditing = false;
+  showHistory = false;
+  imageName = '';
 
   constructor(
     private readonly http: HttpClient,
@@ -80,211 +137,752 @@ export class CopiesEditComponent implements OnInit {
     private readonly router: Router,
   ) {}
 
-  get selectedProductId(): number | null {
-    return this.productId;
-  }
-
   ngOnInit(): void {
-    const params = this.route.snapshot.queryParamMap;
-    this.selectedChannel = params.get('channel') ?? '';
-
     // 編輯既有文案
-    const editId = Number(params.get('edit'));
-    if (editId > 0) {
+    const editId = Number(this.route.snapshot.queryParamMap.get('edit'));
+
+    if (editId && !Number.isNaN(editId)) {
       this.editCopyId = editId;
       this.loadCopyForEdit(editId);
       return;
     }
 
-    // 新增文案：直接進入編輯模式
-    const productId = Number(params.get('productId'));
-    if (productId > 0) {
+    // 新增文案：從網址取得商品 ID
+    const productId = Number(
+      this.route.snapshot.queryParamMap.get('productId'),
+    );
+
+    if (productId && !Number.isNaN(productId)) {
       this.productId = productId;
-      this.isEditing = true;
+      console.log('新增文案使用的商品 ID：', this.productId);
+      this.resolveCategoryId(productId);
     } else {
       console.error('新增文案時沒有取得商品 ID');
     }
   }
 
+  // 讀取退回文案的最新版本
   loadCopyForEdit(id: number): void {
+    this.loading = true;
+
     this.http
-      .get<CopyVersionApiResponse>(`${this.apiUrl}/${id}/current-version`)
+      .get<CopyVersionApiResponse>(
+        `http://localhost:8080/copies/${id}/current-version`,
+      )
       .subscribe({
         next: (data) => {
           this.productId = data.productId;
+          this.resolveCategoryId(data.productId);
           this.copyId = data.copyId;
           this.copyTitle = data.title ?? '';
           this.sellingPoints = data.bullets ?? [];
           this.description = data.description ?? '';
           this.version = data.versionNo ?? 1;
-          this.rememberSaved();
+
+          this.savedCopy = {
+            title: this.copyTitle,
+            points: [...this.sellingPoints],
+            description: this.description,
+          };
+
+          // 進入頁面後直接開啟編輯模式
           this.isEditing = true;
+          this.loading = false;
+
+          console.log('成功載入待修改文案：', data);
         },
         error: (error) => {
+          this.loading = false;
           console.error('讀取文案失敗：', error);
           alert('讀取文案失敗，請確認後端 API。');
         },
       });
   }
 
+  // 檢核結果一律來自後端 LLM 檢核，不再放寫死的範例資料。
+  issues: ReviewIssue[] = [];
+
+  /**
+   * 由商品清單查商品的品類，讓 LLM 檢核用正確品類法規（只改前端，不動後端）。
+   * 商品清單有兩種回傳格式：一種直接給 categoryId，另一種只給品類名稱，
+   * 後者再用名稱去品類清單對出 id。都查不到時後端預設食品品類，結果會標示實際品類。
+   */
+  private resolveCategoryId(productId: number): void {
+    if (!productId) return;
+    this.http
+      .get<
+        Array<{
+          id: number;
+          categoryId?: number;
+          category?: string;
+          categoryName?: string;
+        }>
+      >('http://localhost:8080/api/products')
+      .subscribe({
+        next: (products) => {
+          const product = Array.isArray(products)
+            ? products.find((item) => item.id === productId)
+            : undefined;
+          if (!product) return;
+          if (product.categoryId) {
+            this.categoryId = product.categoryId;
+            return;
+          }
+          const categoryName = product.categoryName || product.category;
+          if (!categoryName) return;
+          this.http
+            .get<
+              Array<{ id: number; name: string }>
+            >('http://localhost:8080/api/v1/categories')
+            .subscribe({
+              next: (categories) => {
+                const category = Array.isArray(categories)
+                  ? categories.find((item) => item.name === categoryName)
+                  : undefined;
+                if (category) {
+                  this.categoryId = category.id;
+                }
+              },
+              error: () => {
+                // 查不到品類不擋檢核，後端會用預設品類並在結果標示。
+              },
+            });
+        },
+        error: () => {
+          // 查不到品類不擋檢核，後端會用預設品類並在結果標示。
+        },
+      });
+  }
+
+  /** 文案改過後，舊結果標示為修改前的結果，避免誤認是目前文案的檢核。 */
+  private markReviewStale(): void {
+    if (this.reviewState === 'done') {
+      this.reviewStale = true;
+    }
+  }
+
+  private clearReview(): void {
+    this.issues = [];
+    this.highRiskCount = 0;
+    this.mediumRiskCount = 0;
+    this.lowRiskCount = 0;
+    this.reviewState = 'idle';
+    this.reviewError = '';
+    this.reviewNote = '';
+    this.reviewStale = false;
+  }
+
   beginEdit(): void {
-    this.rememberSaved();
+    this.savedCopy = {
+      title: this.copyTitle,
+      points: [...this.sellingPoints],
+      description: this.description,
+    };
+
     this.isEditing = true;
   }
 
   updateTitle(value: string): void {
     this.copyTitle = value;
+    this.markReviewStale();
   }
 
   updatePoint(index: number, value: string): void {
     this.sellingPoints[index] = value;
+    this.markReviewStale();
   }
 
   updateDescription(value: string): void {
     this.description = value;
+    this.markReviewStale();
   }
 
-  // 尚未建立就 POST，已建立就 PUT（產生新版本）
+  // 儲存修改後的新版本
   saveNewVersion(): void {
-    if (this.isSaving) return;
-
-    if (this.productId === null) {
-      alert('找不到商品資料，無法儲存');
-      return;
-    }
     if (!this.copyTitle.trim()) {
       alert('請輸入文案標題');
       return;
     }
+
     if (this.sellingPoints.some((point) => !point.trim())) {
       alert('請完整填寫所有賣點');
       return;
     }
+
     if (!this.description.trim()) {
       alert('請輸入文案描述');
       return;
     }
 
-    const content = {
+    // 修改既有退回文案：呼叫後端 PUT API
+    if (this.editCopyId !== null) {
+      if (this.productId === null) {
+        alert('找不到商品資料，無法儲存');
+        return;
+      }
+
+      this.saving = true;
+
+      const request = {
+        productId: this.productId,
+        title: this.copyTitle.trim(),
+        bullets: this.sellingPoints.map((point) => point.trim()),
+        description: this.description.trim(),
+      };
+
+      this.http
+        .put<CopyUpdateResponse>(
+          `http://localhost:8080/copies/${this.editCopyId}`,
+          request,
+        )
+        .subscribe({
+          next: (data) => {
+            this.saving = false;
+
+            this.version = data.currentVersion;
+
+            this.savedCopy = {
+              title: this.copyTitle,
+              points: [...this.sellingPoints],
+              description: this.description,
+            };
+
+            this.isEditing = false;
+            this.copyStatus = data.status;
+
+            this.clearReview();
+
+            alert('文案修改成功！已建立新版本，請重新檢核。');
+          },
+          error: (error) => {
+            this.saving = false;
+            console.error('修改文案失敗：', error);
+
+            const message =
+              typeof error.error === 'string'
+                ? error.error
+                : '修改文案失敗，請確認後端 API 及文案狀態。';
+
+            alert(message);
+          },
+        });
+
+      return;
+    }
+
+    // 保留原本沒有指定 ID 時的前端測試行為
+    // 新增文案：呼叫後端 POST API
+    this.saving = true;
+
+    const request = {
       productId: this.productId,
+      source: 'MANUAL',
       title: this.copyTitle.trim(),
       bullets: this.sellingPoints.map((point) => point.trim()),
       description: this.description.trim(),
     };
 
-    const isNew = this.copyId === null;
-    const request$ = isNew
-      ? this.http.post<CopySaveResponse>(this.apiUrl, {
-          ...content,
-          source: 'MANUAL',
-        })
-      : this.http.put<CopySaveResponse>(
-          `${this.apiUrl}/${this.copyId}`,
-          content,
-        );
-
-    this.isSaving = true;
-    request$.subscribe({
-      next: (data) => {
-        this.isSaving = false;
-        this.copyId = data.id;
-        this.version = data.currentVersion;
-        this.copyStatus = data.status;
-        this.highRiskCount = 0;
-        this.mediumRiskCount = 0;
-        this.lowRiskCount = 0;
-        this.rememberSaved();
-        this.isEditing = false;
-        alert('文案儲存成功！請進行法規檢核。');
-      },
-      error: (error) => {
-        this.isSaving = false;
-        console.error('儲存文案失敗：', error);
-        alert(
-          typeof error.error === 'string'
-            ? error.error
-            : '儲存文案失敗，請確認後端 API 及文案狀態。',
-        );
-      },
-    });
-  }
-
-  checkCompliance(): void {
-    if (this.copyId === null) {
-      alert('請先儲存文案，再進行法規檢核。');
-      return;
-    }
-
-    this.checking = true;
     this.http
-      .post<CopyCheckApiResponse>(`${this.apiUrl}/${this.copyId}/check`, {})
+      .post<CopyCreateResponse>('http://localhost:8080/copies', request)
       .subscribe({
         next: (data) => {
-          this.checking = false;
-          this.copyStatus = data.status;
-          this.highRiskCount = data.highRiskCount;
-          this.mediumRiskCount = data.mediumRiskCount;
-          this.lowRiskCount = data.lowRiskCount;
+          this.saving = false;
 
-          alert(
-            data.highRiskCount > 0
-              ? `檢核完成，但還有 ${data.highRiskCount} 個高風險項目，請修改後重新檢核。`
-              : '檢核通過！現在可以送出審核。',
-          );
+          this.copyId = data.id;
+          this.version = data.currentVersion;
+          this.copyStatus = data.status;
+          this.savedCopy = {
+            title: this.copyTitle,
+            points: [...this.sellingPoints],
+            description: this.description,
+          };
+
+          this.isEditing = false;
+
+          alert('文案新增成功！');
+
+          void this.router.navigate(['/copies']);
         },
         error: (error) => {
-          this.checking = false;
-          console.error('法規檢核失敗：', error);
-          alert('法規檢核失敗，請確認後端 API。');
+          this.saving = false;
+          console.error('新增文案失敗：', error);
+          alert('新增文案失敗，請確認商品資料及後端 API。');
         },
       });
   }
+  // 執行 LLM 檢核：把目前標題、賣點、描述送後端既有 LLM 檢核 API，
+  // 右側結果與上方計數都來自同一次回傳，不再顯示寫死資料。
+  // 已儲存且未在編輯時，先跑原本的規則檢核更新送審狀態（CHECKED/DRAFT），再跑 LLM 顯示結果；
+  // 編輯中或尚未儲存時只做 LLM 檢核，不改變送審狀態，儲存後需再檢核才能送審。
+  checkCompliance(): void {
+    const title = this.copyTitle.trim();
+    const bullets = this.sellingPoints
+      .map((point) => point.trim())
+      .filter(Boolean);
+    const description = this.description.trim();
 
+    if (!title && bullets.length === 0 && !description) {
+      this.reviewState = 'error';
+      this.reviewError =
+        '請至少輸入標題、賣點或描述其中一項，再進行 LLM 檢核。';
+      return;
+    }
+
+    const seq = ++this.checkSeq;
+    const snapshot = JSON.stringify({ title, bullets, description });
+    this.checking = true;
+    this.reviewState = 'checking';
+    this.reviewError = '';
+    this.reviewNote = '';
+    this.reviewStale = false;
+    // 檢核中先清掉舊結果，避免把舊結果誤認成這次的。
+    this.issues = [];
+    this.highRiskCount = 0;
+    this.mediumRiskCount = 0;
+    this.lowRiskCount = 0;
+
+    const runLlmCheck = (): void => {
+      const request: {
+        title: string;
+        bullets: string[];
+        description: string;
+        categoryId?: number;
+      } = {
+        title,
+        bullets,
+        description,
+      };
+      if (this.categoryId !== null) {
+        request.categoryId = this.categoryId;
+      }
+
+      this.http
+        .post<LlmCheckResponse>(
+          'http://localhost:8080/api/v1/compliance/check',
+          request,
+        )
+        .subscribe({
+          next: (data) => {
+            if (seq !== this.checkSeq) return;
+            this.checking = false;
+
+            // 檢核期間文案又被改過，結果已不是目前文案，標示為修改前的結果。
+            const current = JSON.stringify({
+              title: this.copyTitle.trim(),
+              bullets: this.sellingPoints
+                .map((point) => point.trim())
+                .filter(Boolean),
+              description: this.description.trim(),
+            });
+            this.reviewStale = current !== snapshot;
+
+            const findings = Array.isArray(data.findings) ? data.findings : [];
+            this.issues = findings.map((finding, index) => ({
+              id: index + 1,
+              level:
+                finding.riskLevel === 'HIGH'
+                  ? 'high'
+                  : finding.riskLevel === 'MEDIUM'
+                    ? 'medium'
+                    : 'hint',
+              phrase: finding.matchedText,
+              rule: finding.legalBasis || '未提供條文依據',
+              reason: finding.reason || '',
+              suggestion:
+                finding.suggestion || '請依理由調整此詞句後重新檢核。',
+              field: finding.field,
+              bulletIndex: finding.bulletIndex,
+              start: finding.start,
+              end: finding.end,
+            }));
+            // 計數與右側清單同源：直接用後端 summary，缺漏時由清單計算。
+            this.highRiskCount =
+              data.summary?.high ??
+              this.issues.filter((i) => i.level === 'high').length;
+            this.mediumRiskCount =
+              data.summary?.medium ??
+              this.issues.filter((i) => i.level === 'medium').length;
+            this.lowRiskCount =
+              data.summary?.hint ??
+              this.issues.filter((i) => i.level === 'hint').length;
+            this.reviewState = 'done';
+            this.reviewNote = [
+              this.reviewNote,
+              data.categoryName ? `LLM 檢核品類：${data.categoryName}` : '',
+              data.disclaimer || '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+          },
+          error: (error) => {
+            if (seq !== this.checkSeq) return;
+            this.checking = false;
+            this.reviewState = 'error';
+            console.error('LLM 檢核失敗：', error);
+            this.reviewError = this.describeCheckError(error);
+          },
+        });
+    };
+
+    if (this.copyId !== null && !this.isEditing) {
+      // 已儲存版本：先以原規則檢核更新送審狀態，失敗不擋 LLM 結果顯示，但要明說。
+      this.http
+        .post<CopyCheckApiResponse>(
+          `http://localhost:8080/copies/${this.copyId}/check`,
+          {},
+        )
+        .subscribe({
+          next: (data) => {
+            if (seq !== this.checkSeq) return;
+            this.copyStatus = data.status;
+            runLlmCheck();
+          },
+          error: (error) => {
+            if (seq !== this.checkSeq) return;
+            console.error('規則檢核失敗，仍繼續 LLM 檢核：', error);
+            this.reviewNote =
+              '規則檢核未完成，送審狀態未更新；以下為 LLM 檢核結果。';
+            runLlmCheck();
+          },
+        });
+    } else {
+      runLlmCheck();
+    }
+  }
+
+  private describeCheckError(error: {
+    status?: number;
+    error?: { message?: string } | string;
+  }): string {
+    const backendMessage =
+      typeof error?.error === 'object' ? error.error?.message : undefined;
+    if (error?.status === 503) {
+      return (
+        backendMessage ||
+        'AI 服務忙碌中或額度不足，請稍後再按一次「LLM 檢核」重試。'
+      );
+    }
+    if (error?.status === 502) {
+      return (
+        backendMessage ||
+        'LLM 回傳的檢核結果格式異常，請再按一次「LLM 檢核」重試。'
+      );
+    }
+    if (error?.status === 400) {
+      return (
+        backendMessage || '檢核資料不完整，請確認標題、賣點與描述後再檢核。'
+      );
+    }
+    if (!error?.status) {
+      return '連不上後端，請確認後端已啟動（localhost:8080）後再按一次「LLM 檢核」重試。';
+    }
+    return (
+      backendMessage || `LLM 檢核失敗（HTTP ${error.status}），請稍後再試。`
+    );
+  }
+
+  /** 預覽標色：依 LLM findings 的欄位與位置切段，不再寫死標色位置。 */
+  segmentsFor(
+    field: 'TITLE' | 'BULLET' | 'DESCRIPTION',
+    bulletIndex: number | null,
+    text: string,
+  ): Array<{ text: string; level: 'high' | 'medium' | 'hint' | null }> {
+    const findings = this.issues
+      .filter(
+        (issue) =>
+          issue.field === field &&
+          (field !== 'BULLET' || issue.bulletIndex === bulletIndex),
+      )
+      .sort((a, b) => a.start - b.start);
+    if (findings.length === 0 || !text) {
+      return [{ text, level: null }];
+    }
+    const segments: Array<{
+      text: string;
+      level: 'high' | 'medium' | 'hint' | null;
+    }> = [];
+    let pos = 0;
+    for (const finding of findings) {
+      const start = Math.max(pos, Math.min(finding.start, text.length));
+      const end = Math.max(start, Math.min(finding.end, text.length));
+      if (end <= pos) continue;
+      if (start > pos)
+        segments.push({ text: text.slice(pos, start), level: null });
+      segments.push({ text: text.slice(start, end), level: finding.level });
+      pos = end;
+    }
+    if (pos < text.length)
+      segments.push({ text: text.slice(pos), level: null });
+    return segments;
+  }
+
+  // 送出主管審核
   submitForReview(): void {
-    if (this.copyId === null || this.copyStatus !== 'CHECKED') {
+    if (this.copyId === null) {
+      alert('找不到文案 ID。');
+      return;
+    }
+
+    if (this.copyStatus !== 'CHECKED') {
       alert('請先完成法規檢核，確認通過後再送審。');
       return;
     }
 
     this.submitting = true;
+
     this.http
-      .post<{ status: string }>(`${this.apiUrl}/${this.copyId}/submit`, {})
+      .post<any>(`http://localhost:8080/copies/${this.copyId}/submit`, {})
       .subscribe({
         next: (data) => {
           this.submitting = false;
           this.copyStatus = data.status;
+
           alert('文案已成功送出審核！');
+
           void this.router.navigate(['/copies']);
         },
         error: (error) => {
           this.submitting = false;
           console.error('送出審核失敗：', error);
-          alert(
+
+          const message =
             typeof error.error === 'string'
               ? error.error
-              : '送出審核失敗，請確認文案檢核狀態。',
-          );
+              : '送出審核失敗，請確認文案檢核狀態。';
+
+          alert(message);
         },
       });
   }
-
   cancelEdit(): void {
     this.copyTitle = this.savedCopy.title;
     this.sellingPoints = [...this.savedCopy.points];
     this.description = this.savedCopy.description;
     this.isEditing = false;
 
-    // 編輯退回文案，或尚未建立的新文案：回列表
-    if (this.editCopyId !== null || this.copyId === null) {
+    if (this.editCopyId !== null) {
       void this.router.navigate(['/copies']);
     }
   }
 
-  private rememberSaved(): void {
-    this.savedCopy = {
+  toggleHistory(): void {
+    this.showHistory = !this.showHistory;
+  }
+
+  /**
+   * 直接幫我修改，改完該筆風險直接從清單消失、計數同步扣掉。
+   * 優先用檢核建議裡已經給好的範例句直接替換（不呼叫 AI，不吃額度）；
+   * 建議沒有範例句時才呼叫後端 LLM 改寫，撞到限流會倒數等待後自動重試，
+   * 因為檢核本身已用掉每分鐘額度的大半，緊接著改寫很容易被擋。
+   */
+  applySuggestion(issueId: number): void {
+    const issue = this.issues.find((item) => item.id === issueId);
+    if (!issue || this.rewritingIssueId !== null || this.checking) return;
+
+    const fieldText = this.fieldTextOf(issue);
+    if (!fieldText.includes(issue.phrase)) {
+      this.rewriteError = '這個詞句已不在目前文案中，請重新 LLM 檢核後再修改。';
+      return;
+    }
+    this.rewriteError = '';
+
+    const replacement = this.suggestedReplacement(issue);
+    if (replacement) {
+      let next = fieldText.replace(issue.phrase, replacement);
+      next = next.replace(/。。/g, '。').replace(/，，/g, '，');
+      this.applyRewrite(issue, fieldText, next);
+      return;
+    }
+
+    this.rewritingIssueId = issueId;
+    const request: Record<string, unknown> = {
       title: this.copyTitle,
-      points: [...this.sellingPoints],
+      bullets: [...this.sellingPoints],
       description: this.description,
+      field: issue.field,
+      bulletIndex: issue.bulletIndex,
+      matchedText: issue.phrase,
+      riskLevel:
+        issue.level === 'high'
+          ? 'HIGH'
+          : issue.level === 'medium'
+            ? 'MEDIUM'
+            : 'HINT',
+      legalBasis: issue.rule,
+      reason: issue.reason,
+      suggestion: issue.suggestion,
     };
+    if (this.categoryId !== null) {
+      request['categoryId'] = this.categoryId;
+    }
+    this.requestRewrite(issue, fieldText, request, 0);
+  }
+
+  /** 從改寫建議裡取出範例句，例如：改為中性敘述，如「喝完後或許會讓你感到滿意」等。 */
+  private suggestedReplacement(issue: ReviewIssue): string | null {
+    const quoted = [
+      ...issue.suggestion.matchAll(/[「『“]([^」』”]{2,80})[」』”]/g),
+    ]
+      .map((match) => match[1].trim())
+      .filter(
+        (text) => text && !text.includes(issue.phrase) && text !== issue.phrase,
+      );
+    if (!quoted.length) return null;
+    return quoted[quoted.length - 1];
+  }
+
+  private requestRewrite(
+    issue: ReviewIssue,
+    fieldText: string,
+    request: Record<string, unknown>,
+    attempt: number,
+  ): void {
+    this.http
+      .post<{
+        rewrittenText: string;
+      }>('http://localhost:8080/api/v1/compliance/rewrite', request)
+      .subscribe({
+        next: (data) => {
+          this.rewritingIssueId = null;
+          this.rewriteWaitSeconds = 0;
+          const rewritten = (data.rewrittenText || '').trim();
+          if (!rewritten) {
+            this.rewriteError =
+              'AI 沒有回傳改寫內容，請再按一次「直接幫我修改」。';
+            return;
+          }
+          if (this.fieldTextOf(issue) !== fieldText) {
+            this.rewriteError =
+              '文案在 AI 修改期間已變更，為避免覆蓋你的輸入，未套用改寫結果。';
+            return;
+          }
+          this.applyRewrite(issue, fieldText, rewritten);
+        },
+        error: (error) => {
+          console.error('AI 直接修改失敗：', error);
+          const rateLimited = error?.status === 503;
+          if (rateLimited && attempt < 2) {
+            // 檢核已用掉每分鐘額度，等待額度恢復後自動重試，不用使用者一直按。
+            this.rewriteWaitSeconds = 20;
+            const timer = setInterval(() => {
+              this.rewriteWaitSeconds -= 1;
+              if (this.rewriteWaitSeconds <= 0) {
+                clearInterval(timer);
+                this.requestRewrite(issue, fieldText, request, attempt + 1);
+              }
+            }, 1000);
+            return;
+          }
+          this.rewritingIssueId = null;
+          this.rewriteWaitSeconds = 0;
+          this.rewriteError = rateLimited
+            ? 'AI 額度還沒恢復（檢核和改寫共用每分鐘額度），請等約 1 分鐘後再按「直接幫我修改」，文案沒有被改動。'
+            : this.describeCheckError(error).replaceAll('LLM 檢核', 'AI 修改');
+        },
+      });
+  }
+
+  /** 套用改寫：更新欄位、移除該筆風險、計數同步扣掉，並保留復原。 */
+  private applyRewrite(
+    issue: ReviewIssue,
+    previous: string,
+    next: string,
+  ): void {
+    this.lastRewrite = {
+      field: issue.field,
+      bulletIndex: issue.bulletIndex,
+      previous,
+      applied: next,
+      issue,
+    };
+    this.setFieldText(issue, next);
+    this.issues = this.issues.filter((item) => item.id !== issue.id);
+    if (issue.level === 'high')
+      this.highRiskCount = Math.max(0, this.highRiskCount - 1);
+    else if (issue.level === 'medium')
+      this.mediumRiskCount = Math.max(0, this.mediumRiskCount - 1);
+    else this.lowRiskCount = Math.max(0, this.lowRiskCount - 1);
+    if (!this.isEditing) {
+      this.beginEdit();
+      // beginEdit 會把目前內容存成取消時的還原點，改回改寫前內容，取消才能真的還原。
+      this.savedCopy = {
+        title: issue.field === 'TITLE' ? previous : this.copyTitle,
+        points: this.sellingPoints.map((point, index) =>
+          issue.field === 'BULLET' && index === issue.bulletIndex
+            ? previous
+            : point,
+        ),
+        description:
+          issue.field === 'DESCRIPTION' ? previous : this.description,
+      };
+    }
+    this.reviewStale = this.issues.length > 0;
+    this.focusField(issue);
+  }
+
+  /** 復原上次直接修改：欄位、該筆風險與計數一起還原。 */
+  undoRewrite(): void {
+    if (!this.lastRewrite) return;
+    const { field, bulletIndex, previous, issue } = this.lastRewrite;
+    if (field === 'TITLE') this.copyTitle = previous;
+    else if (field === 'BULLET' && bulletIndex !== null)
+      this.sellingPoints[bulletIndex] = previous;
+    else if (field === 'DESCRIPTION') this.description = previous;
+    if (!this.issues.some((item) => item.id === issue.id)) {
+      const order = { high: 0, medium: 1, hint: 2 } as const;
+      this.issues = [...this.issues, issue].sort(
+        (a, b) => order[a.level] - order[b.level] || a.id - b.id,
+      );
+      if (issue.level === 'high') this.highRiskCount += 1;
+      else if (issue.level === 'medium') this.mediumRiskCount += 1;
+      else this.lowRiskCount += 1;
+    }
+    this.lastRewrite = null;
+    this.reviewStale = true;
+  }
+
+  private fieldTextOf(issue: ReviewIssue): string {
+    if (issue.field === 'TITLE') return this.copyTitle;
+    if (issue.field === 'BULLET')
+      return this.sellingPoints[issue.bulletIndex ?? 0] ?? '';
+    return this.description;
+  }
+
+  private setFieldText(issue: ReviewIssue, value: string): void {
+    if (issue.field === 'TITLE') this.copyTitle = value;
+    else if (issue.field === 'BULLET' && issue.bulletIndex !== null) {
+      this.sellingPoints[issue.bulletIndex] = value;
+    } else if (issue.field === 'DESCRIPTION') this.description = value;
+  }
+
+  private focusField(issue: ReviewIssue): void {
+    const fieldId =
+      issue.field === 'TITLE'
+        ? 'edit-title'
+        : issue.field === 'BULLET'
+          ? `edit-point-${issue.bulletIndex ?? 0}`
+          : 'edit-description';
+    setTimeout(() => {
+      const element = document.getElementById(fieldId) as
+        | HTMLInputElement
+        | HTMLTextAreaElement
+        | null;
+      if (!element) return;
+      element.focus();
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
+  onImageSelected(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0];
+
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.imageName = '檔案超過 5 MB，請重新選擇';
+      return;
+    }
+
+    this.imageName = file.name;
   }
 }
