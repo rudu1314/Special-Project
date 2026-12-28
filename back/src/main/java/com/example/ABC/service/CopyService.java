@@ -71,7 +71,8 @@ public class CopyService {
                             copy.getProduct().getName(),
                             version != null ? version.getTitle() : "",
                             copy.getStatus(),
-                            copy.getCurrentVersion()
+                            copy.getCurrentVersion(),
+                            copy.getUpdatedAt()
                     );
                 })
                 .toList();
