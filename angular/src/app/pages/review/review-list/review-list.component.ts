@@ -9,6 +9,10 @@ interface CopyApiResponse {
   title: string;
   status: string;
   currentVersion: number;
+
+  submittedByName: string | null;
+  submittedAt: string | null;
+  mediumRiskCount: number;
 }
 
 @Component({
@@ -28,7 +32,20 @@ export class ReviewListComponent implements OnInit {
   ngOnInit(): void {
     this.loadPendingReviews();
   }
+  formatDateTime(value: string | null): string {
+  if (!value) {
+    return '—';
+  }
 
+  return new Intl.DateTimeFormat('zh-TW', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).format(new Date(value));
+}
   loadPendingReviews(): void {
     this.http.get<CopyApiResponse[]>(this.apiUrl).subscribe({
       next: (data) => {

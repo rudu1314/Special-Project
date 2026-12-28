@@ -59,4 +59,12 @@ public class Copy {
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
+ // 送審人
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "submitted_by")
+    private User submittedBy;
+
+    // 送審時間
+    @Column(name = "submitted_at")
+    private LocalDateTime submittedAt;
 }

@@ -44,6 +44,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                      // 商品 API（目前開發測試暫時開放）
                         .requestMatchers("/api/products/**").permitAll()
+                     // 送審必須登入
+                        .requestMatchers(HttpMethod.POST, "/copies/*/submit")
+                        .authenticated()
                         // FR-04 文案檢核及公開功能（暫時保留原本設定）
                         .requestMatchers(
                                 "/",
