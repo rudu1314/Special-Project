@@ -52,9 +52,9 @@ class LlmCallDiagnosticsTest {
     @Test
     void preservesHttpStatusWithoutReturningResponseText() {
         var failure = LlmCallDiagnostics.classify(new HttpClientErrorException(HttpStatus.BAD_REQUEST, "example"));
-        assertEquals("HTTP_ERROR", failure.kind());
+        assertEquals("BAD_REQUEST", failure.kind());
         assertEquals(400, failure.httpStatus());
-        assertEquals("AI 服務回傳 HTTP 400", failure.message());
+        assertEquals("AI 服務拒絕請求，請檢查模型參數或請求格式", failure.message());
     }
 
     @Test

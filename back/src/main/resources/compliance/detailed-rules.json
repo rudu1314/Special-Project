@@ -1,0 +1,462 @@
+{
+  "rules": [
+    {
+      "code": "DETAIL-COMMON-001",
+      "categories": [
+        "FOOD",
+        "COSMETIC",
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "公平交易法第21條",
+      "instruction": "核對價格、數量、品質、內容、製造方法、日期、用途、產地及製造者等足以影響交易決定的表示是否真實；缺少事證時提示核對。"
+    },
+    {
+      "code": "DETAIL-COMMON-002",
+      "categories": [
+        "FOOD",
+        "COSMETIC",
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "公平交易法第21條",
+      "instruction": "檢查認證、政府背書、專家或使用者薦證是否造成錯誤印象；需核對實際資格及證據。"
+    },
+    {
+      "code": "DETAIL-COMMON-003",
+      "categories": [
+        "FOOD",
+        "COSMETIC",
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "消費者保護法第22條",
+      "instruction": "檢查廣告承諾的效果、服務及條件是否可履行，承諾需與實際提供內容一致。"
+    },
+    {
+      "code": "DETAIL-COMMON-004",
+      "categories": [
+        "FOOD",
+        "COSMETIC",
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "消費者保護法第24條",
+      "instruction": "若提供進口商品標示或說明書資料，核對中文內容與原產地標示及說明書是否一致且完整。"
+    },
+    {
+      "code": "DETAIL-COMMON-005",
+      "categories": [
+        "FOOD",
+        "COSMETIC",
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "消費者保護法第25條",
+      "instruction": "若宣稱品質保證，核對書面保證書、保證內容、期間及起算方式等資料。"
+    },
+    {
+      "code": "DETAIL-LABEL-001",
+      "categories": [
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "商品標示法第6條",
+      "instruction": "核對商品名稱及國內製造、委製、分裝或進口業者名稱、地址與服務電話。"
+    },
+    {
+      "code": "DETAIL-LABEL-002",
+      "categories": [
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "商品標示法第6條",
+      "instruction": "核對原產地及主要成分或材料；進口商品另核對國外製造商或委製商外文名稱。"
+    },
+    {
+      "code": "DETAIL-LABEL-003",
+      "categories": [
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "商品標示法第6條",
+      "instruction": "核對淨重、容量、數量或度量及適用單位；有時效性者核對有效日期或期間及製造日期。"
+    },
+    {
+      "code": "DETAIL-LABEL-004",
+      "categories": [
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "商品標示法第7條",
+      "instruction": "商品具有危險性、衛生安全相關性或特殊性質時，核對用途、使用與保存方法及注意事項。"
+    },
+    {
+      "code": "DETAIL-LABEL-005",
+      "categories": [
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "商品標示法第9條",
+      "instruction": "檢查標示是否虛偽不實、引人錯誤、違反強制禁止規定或公序良俗。"
+    },
+    {
+      "code": "DETAIL-LABEL-006",
+      "categories": [
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "商品標示法第10條",
+      "instruction": "核對標示顯著性、內容一致性與標示位置；標示於本體、包裝或說明書須依例外判斷。"
+    },
+    {
+      "code": "DETAIL-LABEL-007",
+      "categories": [
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "商品標示法第11條",
+      "instruction": "核對中文標示及允許使用國際通用文字、符號或其他外文之例外。"
+    },
+    {
+      "code": "DETAIL-LABEL-008",
+      "categories": [
+        "CLEANING",
+        "HOUSEHOLD",
+        "ELECTRICAL",
+        "OTHER"
+      ],
+      "basis": "商品標示法第12條",
+      "instruction": "若商品有專屬標示基準，提示確認適用品目及公告內容。"
+    },
+    {
+      "code": "DETAIL-FOOD-001",
+      "categories": [
+        "FOOD"
+      ],
+      "basis": "食品安全衛生管理法第28條、食品廣告認定準則第3條",
+      "instruction": "依品名、文字及可提供的整體呈現判斷是否使消費者誤解，留意上下文。"
+    },
+    {
+      "code": "DETAIL-FOOD-002",
+      "categories": [
+        "FOOD"
+      ],
+      "basis": "食品廣告認定準則第4條第1項第1款",
+      "instruction": "檢查宣稱與實際成分、品質或事實不符的情形。"
+    },
+    {
+      "code": "DETAIL-FOOD-003",
+      "categories": [
+        "FOOD"
+      ],
+      "basis": "食品廣告認定準則第4條第1項第2款",
+      "instruction": "檢查功效宣稱是否欠缺證據或證據不足，未提供資料時提示人工核對。"
+    },
+    {
+      "code": "DETAIL-FOOD-004",
+      "categories": [
+        "FOOD"
+      ],
+      "basis": "食品廣告認定準則第4條第1項第3款",
+      "instruction": "檢查涉及維持或改變人體器官、組織、生理或外觀功能之宣稱，並核對附件例外。"
+    },
+    {
+      "code": "DETAIL-FOOD-005",
+      "categories": [
+        "FOOD"
+      ],
+      "basis": "食品廣告認定準則第4條第1項第4款",
+      "instruction": "檢查引用機關公文書字號或類似表述，依法應標示之核准字號有例外。"
+    },
+    {
+      "code": "DETAIL-FOOD-006",
+      "categories": [
+        "FOOD"
+      ],
+      "basis": "食品廣告認定準則第4條",
+      "instruction": "一般食品品名使用健康字樣時核對是否屬取得許可的健康食品。"
+    },
+    {
+      "code": "DETAIL-FOOD-007",
+      "categories": [
+        "FOOD"
+      ],
+      "basis": "食品廣告認定準則第5條第1款",
+      "instruction": "檢查預防、改善、減輕、診斷或治療疾病、症候群或症狀的宣稱。"
+    },
+    {
+      "code": "DETAIL-FOOD-008",
+      "categories": [
+        "FOOD"
+      ],
+      "basis": "食品廣告認定準則第5條第2款",
+      "instruction": "檢查減輕或降低導致疾病有關體內成分的宣稱。"
+    },
+    {
+      "code": "DETAIL-FOOD-009",
+      "categories": [
+        "FOOD"
+      ],
+      "basis": "食品廣告認定準則第5條第3款",
+      "instruction": "檢查涉及中藥材效能的食品宣稱。"
+    },
+    {
+      "code": "DETAIL-FOOD-010",
+      "categories": [
+        "FOOD"
+      ],
+      "basis": "食品廣告認定準則第4條附件一",
+      "instruction": "比對通常得使用詞句，依整體語意判斷是否落在例示範圍。"
+    },
+    {
+      "code": "DETAIL-FOOD-011",
+      "categories": [
+        "FOOD"
+      ],
+      "basis": "食品廣告認定準則第4條附件二",
+      "instruction": "核對營養素或特定成分與生理功能詞句的對應及含量條件。"
+    },
+    {
+      "code": "DETAIL-COS-001",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品衛生安全管理法第3條、認定準則第3條",
+      "instruction": "檢查宣稱是否超出清潔、潤澤、改善體味、修飾容貌等化粧品定義及範圍。"
+    },
+    {
+      "code": "DETAIL-COS-002",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品廣告認定準則第2條",
+      "instruction": "依品名、文字與提供的其他訊息綜合判斷廣告整體意義。"
+    },
+    {
+      "code": "DETAIL-COS-003",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品廣告認定準則第3條第1款",
+      "instruction": "檢查宣稱與實際產品事實不符。"
+    },
+    {
+      "code": "DETAIL-COS-004",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品廣告認定準則第3條第2款",
+      "instruction": "檢查功效宣稱有無證據或證據是否足夠，欠缺資料時提示核對。"
+    },
+    {
+      "code": "DETAIL-COS-005",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品廣告認定準則第3條第4款、附件一",
+      "instruction": "檢查涉及影響生理機能或改變身體結構之詞句，依附件及語境判斷。"
+    },
+    {
+      "code": "DETAIL-COS-006",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品廣告認定準則第5條第1款、附件四",
+      "instruction": "檢查預防、減輕、診斷、治療疾病或症狀及附件四醫療效能宣稱。"
+    },
+    {
+      "code": "DETAIL-COS-007",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品廣告認定準則第5條第2款",
+      "instruction": "檢查涉及藥品或醫療器材效能及同等意義詞句。"
+    },
+    {
+      "code": "DETAIL-COS-008",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品廣告認定準則第4條、附件二",
+      "instruction": "核對通常得使用詞句是否符合該化粧品種類及品目範圍，注意附件註記。"
+    },
+    {
+      "code": "DETAIL-COS-009",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品廣告認定準則第4條、附件三",
+      "instruction": "核對成分生理功能詞句是否對應實際成分及附件適用條件。"
+    },
+    {
+      "code": "DETAIL-COS-010",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品衛生安全管理法第7條",
+      "instruction": "核對品名、用途、用法、保存方法及淨重、容量或數量標示。"
+    },
+    {
+      "code": "DETAIL-COS-011",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品衛生安全管理法第7條",
+      "instruction": "核對全成分名稱、使用注意事項、製造或輸入業者資訊、原產地、批號與日期標示，留意法定例外。"
+    },
+    {
+      "code": "DETAIL-COS-012",
+      "categories": [
+        "COSMETIC"
+      ],
+      "basis": "化粧品衛生安全管理法第6條",
+      "instruction": "宣稱成分安全或含特定成分時，核對禁限用成分公告與使用條件，缺資料提示人工確認。"
+    },
+    {
+      "code": "DETAIL-CLEAN-001",
+      "categories": [
+        "CLEANING"
+      ],
+      "basis": "食品用洗潔劑衛生標準第2至5條",
+      "instruction": "先確認是否用於食品、食品器具或容器，及是否屬商業滅菌例外。"
+    },
+    {
+      "code": "DETAIL-CLEAN-002",
+      "categories": [
+        "CLEANING"
+      ],
+      "basis": "食品用洗潔劑衛生標準第3條",
+      "instruction": "食品用洗潔劑宣稱成分合規時，核對砷、重金屬、甲醇、壬基苯酚類及螢光增白劑檢測；需依產品適用範圍與稀釋條件判斷。"
+    },
+    {
+      "code": "DETAIL-CLEAN-003",
+      "categories": [
+        "CLEANING"
+      ],
+      "basis": "食品用洗潔劑衛生標準第3條",
+      "instruction": "核對香料及著色劑是否屬准用食品添加物，並確認自動洗淨機與界面活性劑適用例外。"
+    },
+    {
+      "code": "DETAIL-CLEAN-004",
+      "categories": [
+        "CLEANING"
+      ],
+      "basis": "食品用洗潔劑衛生標準第4條",
+      "instruction": "食品接觸面消毒且免沖洗之宣稱須核對附表一的成分及使用規定。"
+    },
+    {
+      "code": "DETAIL-CLEAN-005",
+      "categories": [
+        "CLEANING"
+      ],
+      "basis": "食品用洗潔劑衛生標準第5條",
+      "instruction": "清洗食品之消毒成分須核對附表二的使用範圍、限制與殘留濃度。"
+    },
+    {
+      "code": "DETAIL-CLEAN-006",
+      "categories": [
+        "CLEANING"
+      ],
+      "basis": "環境用藥管理法第32條",
+      "instruction": "若屬環境用藥廣告，核對廣告者是否持有法定許可證或執照。"
+    },
+    {
+      "code": "DETAIL-CLEAN-007",
+      "categories": [
+        "CLEANING"
+      ],
+      "basis": "環境用藥管理法第33條",
+      "instruction": "若屬環境用藥，核對宣稱是否逾越登記內容或虛偽誇張不當。"
+    },
+    {
+      "code": "DETAIL-ELEC-001",
+      "categories": [
+        "ELECTRICAL"
+      ],
+      "basis": "電器及電子商品標示基準第3點第1款",
+      "instruction": "硬體核對名稱型號、業者資料、原產地、製造年份及號碼。"
+    },
+    {
+      "code": "DETAIL-ELEC-002",
+      "categories": [
+        "ELECTRICAL"
+      ],
+      "basis": "電器及電子商品標示基準第3點第1款",
+      "instruction": "硬體核對額定電壓、頻率、功率或輸入電流、規格、使用方法與警語，無者依規定免標。"
+    },
+    {
+      "code": "DETAIL-ELEC-003",
+      "categories": [
+        "ELECTRICAL"
+      ],
+      "basis": "電器及電子商品標示基準第3點第2款",
+      "instruction": "軟體核對名稱、版本、語文、業者資料、原產地、系統需求、功能及螢幕解析度需求與警語。"
+    },
+    {
+      "code": "DETAIL-ELEC-004",
+      "categories": [
+        "ELECTRICAL"
+      ],
+      "basis": "電器及電子商品標示基準第3點第3款",
+      "instruction": "零組件及耗材核對型號、業者、原產地、額定電壓、規格、注意事項及時效性日期。"
+    },
+    {
+      "code": "DETAIL-ELEC-005",
+      "categories": [
+        "ELECTRICAL"
+      ],
+      "basis": "電器及電子商品標示基準第4點",
+      "instruction": "依商品種類核對本體、包裝或說明書標示位置，並考量體積過小與電子標示例外。"
+    },
+    {
+      "code": "DETAIL-ELEC-006",
+      "categories": [
+        "ELECTRICAL"
+      ],
+      "basis": "電器及電子商品標示基準第4點",
+      "instruction": "核對進口商品原有標示未塗毀，單位符號及螢幕標示方式符合規定。"
+    },
+    {
+      "code": "DETAIL-ELEC-007",
+      "categories": [
+        "ELECTRICAL"
+      ],
+      "basis": "商品檢驗法第12條",
+      "instruction": "宣稱商品檢驗標識時，核對是否屬應施檢驗商品及標識或核准例外。"
+    },
+    {
+      "code": "DETAIL-ELEC-008",
+      "categories": [
+        "ELECTRICAL"
+      ],
+      "basis": "商品檢驗法第17條",
+      "instruction": "引用委託試驗報告時核對品名、型號、試驗項目結果、樣品提供方式與注意事項，不得誤稱標檢局檢驗合格。"
+    }
+  ]
+}
+

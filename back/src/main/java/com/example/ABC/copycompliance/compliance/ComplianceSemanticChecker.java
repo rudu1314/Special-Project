@@ -48,6 +48,8 @@ private static final String SYSTEM_PROMPT = """
 9. 免責或中性限定語本身不回報，例如「視個人體質而定」「感受因人而異」「本品為一般食品／一般飲品」「非醫療用品」；不得把限定語當成風險片段。
 10. 不確定是否違規時列 HINT，不要列 MEDIUM；列 MEDIUM 必須能指出具體的誤導宣稱是什麼。語意模糊但沒有具體宣稱者不回報。
 11. suggestion 的範例句必須本身合規、能通過本檢核：只能寫口味、香氣、口感、食用情境與原文事實，不得含提神、輕盈、舒適、放鬆、身體變好等生理感受效果宣稱，也不得用「感受因人而異」這類句子替代功效宣稱。
+12. 依各規則的適用條件與例外判斷。未提供完整包裝或事證時，不可直接認定標示缺漏或違規；需要確認時列 HINT。
+13. 附件通常詞句須核對品目、成分與註記，不可將附件所有詞句視為禁止使用。
 
 只輸出 JSON，不要加說明文字，格式如下：
 {"findings": [{"field": "DESCRIPTION", "bulletIndex": null, "matchedText": "原文中的風險片段",
@@ -66,29 +68,48 @@ this.llmJsonCaller = llmJsonCaller;
 * @param legalSummary 品類的法規摘要（categories.legal_summary）
 * @param semanticRules SEMANTIC 規則的判斷說明清單（compliance_rules 中 match_type=SEMANTIC 的 pattern）
 * @return 已驗證、位置由後端算好的 findings；驗證不過的單筆已被丟棄
-*/
-public List<ComplianceFinding> check(CopyText copy, String legalSummary, List<String> semanticRules) {
-return check(copy, legalSummary, semanticRules, null);
+*/public List<ComplianceFinding> check(CopyText copy, String legalSummary, List<String> semanticRules) {
+    return check(copy, legalSummary, semanticRules, null);
 }
 
 /** 附商品圖時改用 vision 模型，一併檢查圖上的文字與畫面意象。 */
 public List<ComplianceFinding> check(CopyText copy, String legalSummary, List<String> semanticRules,
-LlmImage image) {
-String userPrompt = buildUserPrompt(copy, legalSummary, semanticRules)
-+ (image == null ? ""
-: "\n\n【商品圖】另附一張商品圖，請讀取圖上所有文字並檢查畫面意象（如醫療意象、"
-+ "醫事人員、療效暗示圖示）；圖上的風險 field 填 IMAGE，matchedText 填圖上原文，"
-+ "畫面意象填簡短描述。圖上文字與文案重複時只回報一次，優先填 IMAGE。");
-LlmCheckResult result = llmJsonCaller.call(
-SYSTEM_PROMPT,
-userPrompt,
-image,
-LlmOptions.forCheck(), // temperature 0，檢核要穩定
-LlmCheckResult.class,
-ComplianceSemanticChecker::isStructurallyValid);
-return locateAll(copy, result.findings());
-}
+        LlmImage image) {
+    // 規則分批：每批最多 10 條；總長以 12000 字元為限（單條超過時自成一批）
+    List<List<String>> batches = new ArrayList<>();
+    List<String> batch = new ArrayList<>();
+    int size = 0;
+    for (String rule : semanticRules == null ? List.<String>of() : semanticRules) {
+        int length = rule == null ? 0 : rule.length();
+        if (!batch.isEmpty() && (batch.size() >= 10 || size + length > 12000)) {
+            batches.add(batch);
+            batch = new ArrayList<>();
+            size = 0;
+        }
+        batch.add(rule);
+        size += length;
+    }
+    // 即使沒有語意規則，也要呼叫一次
+    if (!batch.isEmpty() || batches.isEmpty()) batches.add(batch);
 
+    String imagePrompt = image == null ? ""
+            : "\n\n【商品圖】另附一張商品圖，請讀取圖上所有文字並檢查畫面意象（如醫療意象、"
+            + "醫事人員、療效暗示圖示）；圖上的風險 field 填 IMAGE，matchedText 填圖上原文，"
+            + "畫面意象填簡短描述。圖上文字與文案重複時只回報一次，優先填 IMAGE。";
+
+    List<ComplianceFinding> findings = new ArrayList<>();
+    for (List<String> rules : batches) {
+        LlmCheckResult result = llmJsonCaller.call(
+                SYSTEM_PROMPT,
+                buildUserPrompt(copy, legalSummary, rules) + imagePrompt,
+                image,
+                LlmOptions.forCheck(), // temperature 0，檢核要穩定
+                LlmCheckResult.class,
+                ComplianceSemanticChecker::isStructurallyValid);
+        findings.addAll(locateAll(copy, result.findings()));
+    }
+    return ComplianceRuleChecker.deduplicate(findings);
+}
 /**
 * 只做結構檢查。單筆內容是否成立交給 locateAll 逐筆過濾，
 * 避免一筆壞掉就整批重試、最後整批失敗。

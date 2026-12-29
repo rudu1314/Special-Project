@@ -75,6 +75,14 @@ public class LawArticleEntity {
         return articleNo;
     }
 
+    public void setArticleNo(String articleNo) {
+        this.articleNo = articleNo;
+    }
+
+    public void setArticleContent(String articleContent) {
+        this.articleContent = articleContent;
+    }
+
     public String getArticleContent() {
         return articleContent;
     }
