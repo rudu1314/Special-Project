@@ -25,6 +25,11 @@ public class ComplianceRuleService {
 	@Autowired CategoryRepository categoryRepository;
 	@Autowired JdbcTemplate jdbcTemplate;
 	
+	/** 正規化傳入的資料（轉大寫）*/
+	private String normalizeCode(String value) {
+		return value.trim().toUpperCase(java.util.Locale.ROOT);
+	}
+	
 	/** 轉換 Response DTO 的方法 */
 	private ComplianceRuleResponse ToResponse(ComplianceRule rule) {
 	    return new ComplianceRuleResponse(
@@ -76,9 +81,9 @@ public class ComplianceRuleService {
 		ComplianceRule rule = new ComplianceRule();
 		rule.setRuleCode(request.ruleCode());
 		rule.setCategory(category);
-		rule.setMatchType(request.matchType());
+		rule.setMatchType(normalizeCode(request.matchType()));
 		rule.setPattern(request.pattern());
-		rule.setRiskLevel(request.riskLevel());
+		rule.setRiskLevel(normalizeCode(request.riskLevel()));
 		rule.setLegalBasis(request.legalBasis());
 		rule.setReason(request.reason());
 		rule.setSuggestion(request.suggestion());
@@ -129,9 +134,9 @@ public class ComplianceRuleService {
 		// 將 request 欄位套用到既有 rule
 		rule.setRuleCode(request.ruleCode());
 		rule.setCategory(category);
-		rule.setMatchType(request.matchType());
+		rule.setMatchType(normalizeCode(request.matchType()));
 		rule.setPattern(request.pattern());
-		rule.setRiskLevel(request.riskLevel());
+		rule.setRiskLevel(normalizeCode(request.riskLevel()));
 		rule.setLegalBasis(request.legalBasis());
 		rule.setReason(request.reason());
 		rule.setSuggestion(request.suggestion());

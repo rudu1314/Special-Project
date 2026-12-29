@@ -54,7 +54,7 @@ public class SecurityConfig {
                                 "/favicon.ico",
                                 "/error",
                                 "/api/v1/compliance/**",
-                                "/api/v1/**",
+                                "/api/v1/**",  //測試階段permitAll, 後續應將其限制為ADMIN可以才能操作
                                 "/copies/**",
                                 "/categories/**",
                                 "/templates/**",
