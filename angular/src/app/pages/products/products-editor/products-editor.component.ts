@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 interface ProductResponse {
   id: number;
@@ -25,7 +26,7 @@ interface CategoryOption {
 @Component({
   selector: 'app-products-editor',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, FormsModule],
   templateUrl: './products-editor.component.html',
   styleUrl: './products-editor.component.scss',
 })
@@ -42,6 +43,8 @@ export class ProductsEditorComponent implements OnInit {
   readonly maxSellingPointLength = 50;
 
   productName = '';
+  productId: number | null = null;
+  isLoading = false;
   categoryId: number | null = null;
   channel = '';
   spec = '';
@@ -49,19 +52,52 @@ export class ProductsEditorComponent implements OnInit {
   origin = '';
   sellingPoints: string[] = ['', ''];
 
-  saved = false;
   showToast = false;
   saving = false;
   errorMessage = '';
-  savedProduct: ProductResponse | null = null;
 
   constructor(
     private readonly http: HttpClient,
-    private readonly router: Router,
+    private readonly route: ActivatedRoute,
   ) {}
 
   ngOnInit(): void {
     this.loadCategories();
+    const id = this.route.snapshot.paramMap.get('id');
+    if (!id) return;
+    this.productId = Number(id);
+    this.isLoading = true;
+    this.http.get<ProductResponse & { category?: string }>(`${this.apiUrl}/${this.productId}`).subscribe({
+      next: product => {
+        this.productName = product.name;
+        this.categoryId = product.categoryId ?? null;
+        if (this.categoryId === null && product.category) {
+          this.pendingCategoryName = product.category;
+          this.resolveCategory();
+        }
+        this.channel = product.channel;
+        this.spec = product.spec ?? '';
+        this.ingredients = product.ingredients ?? '';
+        this.origin = product.origin ?? '';
+        this.sellingPoints = product.sellingPoints?.length ? [...product.sellingPoints] : [''];
+        this.isLoading = false;
+      },
+      error: () => {
+        this.errorMessage = '無法載入商品資料，請確認商品 ID 與後端服務。';
+        this.isLoading = false;
+      },
+    });
+  }
+
+  private pendingCategoryName = '';
+
+  private resolveCategory(): void {
+    if (!this.pendingCategoryName) return;
+    const category = this.categories.find(item => item.name === this.pendingCategoryName);
+    if (category) {
+      this.categoryId = category.id;
+      this.pendingCategoryName = '';
+    }
   }
 
   loadCategories(): void {
@@ -70,6 +106,7 @@ export class ProductsEditorComponent implements OnInit {
     this.http.get<CategoryOption[]>(this.categoriesUrl).subscribe({
       next: (result) => {
         this.categories = result;
+        this.resolveCategory();
         this.categoriesLoading = false;
         if (result.length === 0) {
           this.categoriesError = '資料庫尚無啟用中的品類，請先在後台建立品類。';
@@ -109,7 +146,7 @@ export class ProductsEditorComponent implements OnInit {
   }
 
   saveProduct(): void {
-    if (this.saving || this.saved) return;
+    if (this.saving || this.isLoading) return;
     this.errorMessage = '';
 
     if (!this.productName.trim()) {
@@ -142,10 +179,15 @@ export class ProductsEditorComponent implements OnInit {
     };
 
     this.saving = true;
-    this.http.post<ProductResponse>(this.apiUrl, request).subscribe({
+    const category = this.categories.find(item => item.id === this.categoryId);
+    const saveRequest = this.productId === null
+      ? this.http.post<ProductResponse>(this.apiUrl, request)
+      : this.http.post<ProductResponse>(`${this.apiUrl}/edit`, {
+          ...request, id: this.productId, category: category?.name,
+        });
+    saveRequest.subscribe({
       next: (result) => {
-        this.savedProduct = result;
-        this.saved = true;
+        this.productId = result.id;
         this.showToast = true;
         this.saving = false;
         setTimeout(() => this.closeToast(), 3000);
@@ -163,14 +205,12 @@ export class ProductsEditorComponent implements OnInit {
     });
   }
 
+  get isSaving(): boolean {
+    return this.saving;
+  }
+
   closeToast(): void {
     this.showToast = false;
   }
 
-  goToCreateCopy(): void {
-    if (!this.savedProduct) return;
-    void this.router.navigate(['/copies-import'], {
-      queryParams: { productId: this.savedProduct.id },
-    });
-  }
 }

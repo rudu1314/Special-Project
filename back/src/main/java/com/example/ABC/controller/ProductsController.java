@@ -24,22 +24,6 @@ public class ProductsController {
         this.entityManager = entityManager;
     }
 
-    @GetMapping(path = "/api/products", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Transactional
-    public ResponseEntity<List<ProductListResponse>> listProducts() {
-        List<Product> products = entityManager.createQuery(
-                "select p from Product p join fetch p.category join fetch p.createdBy order by p.id desc",
-                Product.class)
-            .getResultList();
-
-        List<ProductListResponse> results = products.stream()
-            .map(product -> new ProductListResponse(
-                product.getId(), product.getName(), product.getCategory().getName(),
-                product.getChannel(), product.getCreatedBy().getName()))
-            .toList();
-        return ResponseEntity.ok(results);
-    }
-
     @GetMapping(path = "/api/products/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     @Transactional
     public ResponseEntity<?> getProduct(@PathVariable("id") Long id) {
