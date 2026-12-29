@@ -15,7 +15,6 @@ import org.springframework.web.client.RestClientException;
 import com.example.ABC.copycompliance.common.exception.LlmBadResponseException;
 import com.example.ABC.copycompliance.common.exception.LlmRateLimitedException;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 呼叫 OpenAI 相容的 /chat/completions。免費 LLM 服務大多支援這個格式，
@@ -77,40 +76,21 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
                     // 429 速率限制、402 額度不足（例如帳號未開通付費或免費方案）→ 503 LLM_RATE_LIMITED
                     .onStatus(status -> status.value() == HttpStatus.TOO_MANY_REQUESTS.value()
                             || status.value() == HttpStatus.PAYMENT_REQUIRED.value(), (req, res) -> {
-                        var headers = res.getHeaders();
-                        String retryAfter = headers.getFirst("Retry-After");
-                        String failureKind = res.getStatusCode().value() == HttpStatus.TOO_MANY_REQUESTS.value()
-                                ? "RATE_LIMITED" : "QUOTA_OR_BILLING_LIMIT";
-                        log.warn("LLM 供應商錯誤，原因={}，耗時={}ms，HTTP 狀態={}，Retry-After={}，剩餘請求={}，剩餘 tokens={}，重置請求={}，重置 tokens={}，追蹤={}",
-                                failureKind, elapsedMillis(startedAt), res.getStatusCode().value(), retryAfter,
-                                headers.getFirst("x-ratelimit-remaining-requests"),
-                                headers.getFirst("x-ratelimit-remaining-tokens"),
-                                headers.getFirst("x-ratelimit-reset-requests"),
-                                headers.getFirst("x-ratelimit-reset-tokens"), MDC.get("classificationId"));
-                        throw new LlmRateLimitedException("AI 服務達到速率或額度限制"
-                                + (retryAfter == null ? "，請稍後再試" : "，請於 " + retryAfter + " 秒後重試"));
+                        log.warn("LLM 服務回應 {}：額度或速率限制，耗時={}ms，分類追蹤={}",
+                                res.getStatusCode().value(), elapsedMillis(startedAt), MDC.get("classificationId"));
+                        throw new LlmRateLimitedException("AI 服務忙碌中或額度不足，請稍後再試");
                     })
                     .body(ChatResponse.class);
             if (response == null || response.choices() == null || response.choices().isEmpty()
                     || response.choices().get(0).message() == null) {
                 throw new LlmBadResponseException("AI 服務沒有回傳內容");
             }
-            Usage usage = response.usage();
-            if (usage == null) {
-                log.info("LLM 呼叫完成，耗時={}ms，tokens=unavailable，分類追蹤={}",
-                        elapsedMillis(startedAt), MDC.get("classificationId"));
-            } else {
-                log.info("LLM 呼叫完成，耗時={}ms，輸入 tokens={}，輸出 tokens={}，總 tokens={}，分類追蹤={}",
-                        elapsedMillis(startedAt), usage.promptTokens(), usage.completionTokens(),
-                        usage.totalTokens(), MDC.get("classificationId"));
-            }
+            log.info("LLM 呼叫完成，耗時={}ms，分類追蹤={}", elapsedMillis(startedAt), MDC.get("classificationId"));
             return response.choices().get(0).message().content();
         } catch (RestClientException ex) {
-            LlmCallDiagnostics.Failure failure = LlmCallDiagnostics.classify(ex);
-            log.warn("LLM 服務呼叫失敗，原因={}，耗時={}ms，HTTP 狀態={}，例外類型={}，Retry-After={}，剩餘請求={}，剩餘 tokens={}，重置請求={}，重置 tokens={}，追蹤={}",
+            LlmCallDiagnostics.Failure failure = LlmCallDiagnostics.classify(ex, model);
+            log.warn("LLM 服務呼叫失敗，原因={}，耗時={}ms，HTTP 狀態={}，例外類型={}，分類追蹤={}",
                     failure.kind(), elapsedMillis(startedAt), failure.httpStatus(), failure.causeType(),
-                    failure.retryAfter(), failure.remainingRequests(), failure.remainingTokens(),
-                    failure.resetRequests(), failure.resetTokens(),
                     MDC.get("classificationId"));
             throw new LlmBadResponseException(failure.message());
         }
@@ -127,13 +107,7 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
 
     /** /chat/completions 回應中我們需要的部分；其他欄位忽略 */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record ChatResponse(List<Choice> choices, Usage usage) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    record Usage(@JsonProperty("prompt_tokens") Integer promptTokens,
-                 @JsonProperty("completion_tokens") Integer completionTokens,
-                 @JsonProperty("total_tokens") Integer totalTokens) {
+    record ChatResponse(List<Choice> choices) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

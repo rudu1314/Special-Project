@@ -102,7 +102,15 @@ public class ComplianceContextService {
                     "此商品類別尚未關聯法規條文；本次未呼叫 LLM。請先完成該類別的法規資料設定。");
         }
 
-        Set<String> terms = terms(copyText(copy));
+        List<ComplianceRuleChecker.Rule> rules = ruleRepository
+                .findByCategory_IdAndEnabledTrueOrderByIdAsc(categoryId).stream()
+                .map(r -> new ComplianceRuleChecker.Rule(r.getRuleCode(), r.getMatchType(), r.getPattern(),
+                        r.getRiskLevel(), r.getLegalBasis(), r.getReason(), r.getSuggestion()))
+                .toList();
+        String relevanceText = copyText(copy) + " " + rules.stream()
+                .map(r -> nullToEmpty(r.pattern()) + " " + nullToEmpty(r.reason()) + " " + nullToEmpty(r.legalBasis()))
+                .reduce("", (a, b) -> a + " " + b);
+        Set<String> terms = terms(relevanceText);
 
         List<LawArticleEntity> selectedArticles = allArticles.stream()
                 .sorted(Comparator.<LawArticleEntity>comparingInt(a -> relevanceScore(
@@ -138,7 +146,7 @@ public class ComplianceContextService {
         StringBuilder text = new StringBuilder("品類：").append(category.getName()).append('\n');
         if (category.getLegalSummary() != null && !category.getLegalSummary().isBlank()) {
             text.append("品類法規摘要（資料庫）：\n")
-                    .append(limit(category.getLegalSummary(), 600)).append("\n\n");
+                    .append(limit(category.getLegalSummary(), 400)).append("\n\n");
         }
         text.append("本次從資料庫取出的相關法規條文：\n");
         for (LawArticleEntity article : articles) {
@@ -146,7 +154,7 @@ public class ComplianceContextService {
             text.append("- 《").append(lawName).append("》 ")
                     .append(nullToEmpty(article.getChapterTitle())).append(' ')
                     .append(nullToEmpty(article.getArticleNo())).append("：")
-                    .append(limit(article.getArticleContent(), 500)).append('\n');
+                    .append(limit(article.getArticleContent(), 400)).append('\n');
         }
         if (cases.isEmpty()) {
             text.append("\n已審核案例：目前此品類沒有已審核案例；不得自行假設案例。\n");
@@ -154,15 +162,15 @@ public class ComplianceContextService {
             text.append("\n已審核案例（僅供判斷參考）：\n");
             for (ComplianceCase c : cases) {
                 text.append("- 案例：").append(limit(c.getCaseTitle(), 80)).append("；情境：")
-                        .append(limit(c.getScenario(), 250)).append("；風險：")
+                        .append(limit(c.getScenario(), 150)).append("；風險：")
                         .append(nullToEmpty(c.getRiskLevel())).append("；法規依據：")
-                        .append(limit(c.getLegalBasis(), 160));
+                        .append(limit(c.getLegalBasis(), 100));
                 if (c.getLawArticle() != null) {
                     text.append("（關聯法條：").append(nullToEmpty(c.getLawArticle().getArticleNo())).append('）');
                 }
                 text.append("；原因：")
-                        .append(limit(c.getReason(), 180)).append("；合規改寫：")
-                        .append(limit(c.getSafeRewrite(), 180)).append('\n');
+                        .append(limit(c.getReason(), 120)).append("；合規改寫：")
+                        .append(limit(c.getSafeRewrite(), 120)).append('\n');
             }
         }
         return text.toString();

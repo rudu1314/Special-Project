@@ -3,9 +3,6 @@ package com.example.ABC.copycompliance.compliance;
 import java.util.List;
 import java.util.Map;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,7 +29,6 @@ import com.example.ABC.copycompliance.llm.LlmOptions;
 @RestController
 @RequestMapping("/api/v1/compliance")
 public class ComplianceCheckController {
-    private static final Logger log = LoggerFactory.getLogger(ComplianceCheckController.class);
 
     // 依準則第 3～5 條整理；正式版改從 categories.legal_summary 載入
     private static final String LEGAL_SUMMARY = """
@@ -80,8 +76,6 @@ public class ComplianceCheckController {
     private final ComplianceRuleChecker ruleChecker;
     private final LlmJsonCaller llmJsonCaller;
     private final ComplianceContextService contextService;
-    @Value("${app.llm.log-prompts:false}")
-    private boolean logPrompts;
 
     @Autowired
     public ComplianceCheckController(ComplianceSemanticChecker semanticChecker,
@@ -159,8 +153,6 @@ public class ComplianceCheckController {
 
     public record RewriteAllResponse(String title, List<String> bullets, String description) {
     }
-
-    public record RewritePromptPreview(String model, String systemPrompt, String userPrompt) { }
 
     @PostMapping("/check")
     public CheckResponse check(@RequestBody CheckRequest request) {
@@ -262,11 +254,9 @@ public class ComplianceCheckController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "風險詞句已不在目前文案中，請重新檢核");
         }
 
-        String userPrompt = buildRewritePrompt(copy, request, sourceText, legalContext);
-        logPrompt("single-field-rewrite", REWRITE_SYSTEM_PROMPT, userPrompt);
         RewriteResponse response = llmJsonCaller.call(
                 REWRITE_SYSTEM_PROMPT,
-                userPrompt,
+                buildRewritePrompt(copy, request, sourceText, legalContext),
                 LlmOptions.forGeneration(),
                 RewriteResponse.class,
                 result -> result.rewrittenText() != null
@@ -275,30 +265,6 @@ public class ComplianceCheckController {
                         && !result.rewrittenText().strip().equals(sourceText.strip())
                         && !result.rewrittenText().contains(request.matchedText()));
         return new RewriteResponse(response.rewrittenText().strip());
-    }
-
-    /** 回傳單欄位改寫實際會送出的提示詞，不呼叫 LLM。 */
-    @PostMapping("/rewrite/preview")
-    public RewritePromptPreview previewRewrite(@RequestBody RewriteRequest request) {
-        if (request == null || request.field() == null || request.riskLevel() == null
-                || isBlank(request.matchedText())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "缺少要改寫的風險詞句資訊");
-        }
-        CopyText copy = new CopyText(request.title(), request.bullets() == null ? List.of() : request.bullets(),
-                request.description());
-        if (contextService == null && request.categoryId() != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "目前改寫 API 尚未設定品類法規資料");
-        }
-        Long categoryId = request.categoryId();
-        if (contextService != null && categoryId == null) categoryId = contextService.defaultFoodCategoryId();
-        String legalContext = contextService == null ? ""
-                : contextService.buildCheckContext(categoryId, copy).legalContext();
-        String sourceText = textOf(copy, request.field(), request.bulletIndex());
-        if (isBlank(sourceText) || !sourceText.contains(request.matchedText())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "找不到目前文案中的風險詞句，請重新檢核");
-        }
-        return new RewritePromptPreview(llmJsonCaller.modelName(), REWRITE_SYSTEM_PROMPT,
-                buildRewritePrompt(copy, request, sourceText, legalContext));
     }
 
     @PostMapping("/rewrite-all")
@@ -324,7 +290,6 @@ public class ComplianceCheckController {
                 : contextService.buildCheckContext(categoryId, currentCopy).legalContext();
 
         String prompt = buildCopyRewritePrompt(currentCopy, legalContext);
-        logPrompt("rewrite-all", REWRITE_COPY_SYSTEM_PROMPT, prompt);
         CopyRewriteDraft draft = llmJsonCaller.call(
                 REWRITE_COPY_SYSTEM_PROMPT,
                 prompt,
@@ -332,24 +297,6 @@ public class ComplianceCheckController {
                 CopyRewriteDraft.class,
                 ComplianceCheckController::isValidCopyRewrite);
         return new RewriteAllResponse(draft.title(), cleanBullets(draft.bullets()), draft.description());
-    }
-
-    /** 回傳整篇改寫實際會送出的提示詞，不呼叫 LLM。 */
-    @PostMapping("/rewrite-all/preview")
-    public RewritePromptPreview previewRewriteAll(@RequestBody CheckRequest request) {
-        if (request == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "請提供要改寫的文案");
-        }
-        CopyText currentCopy = new CopyText(request.title(), cleanBullets(request.bullets()), request.description());
-        if (isBlank(currentCopy.title()) && currentCopy.bullets().isEmpty() && isBlank(currentCopy.description())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "請至少輸入標題、賣點或描述其中一項");
-        }
-        Long categoryId = request.categoryId();
-        if (contextService != null && categoryId == null) categoryId = contextService.defaultFoodCategoryId();
-        String legalContext = contextService == null ? ""
-                : contextService.buildCheckContext(categoryId, currentCopy).legalContext();
-        return new RewritePromptPreview(llmJsonCaller.modelName(), REWRITE_COPY_SYSTEM_PROMPT,
-                buildCopyRewritePrompt(currentCopy, legalContext));
     }
 
     @ExceptionHandler(LlmRateLimitedException.class)
@@ -387,12 +334,6 @@ public class ComplianceCheckController {
         prompt.append("【改寫方向】").append(nullToEmpty(request.suggestion())).append('\n');
         prompt.append("請回傳該欄位改寫後的完整文字，並確保不再包含指定風險詞句。");
         return prompt.toString();
-    }
-
-    private void logPrompt(String operation, String systemPrompt, String userPrompt) {
-        if (!logPrompts) return;
-        log.warn("========== LLM PROMPT BEGIN operation={} model={} ==========\nsystemPrompt:\n{}\nuserPrompt:\n{}\n========== LLM PROMPT END =========",
-                operation, llmJsonCaller.modelName(), systemPrompt, userPrompt);
     }
 
     private static String buildCopyRewritePrompt(CopyText copy, String legalContext) {

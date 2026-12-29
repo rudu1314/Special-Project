@@ -184,6 +184,40 @@ class ComplianceSemanticCheckerTest {
         assertEquals("醫師推薦", findings.get(1).matchedText());
     }
 
+
+    @Test
+    @DisplayName("2026-12-29 log 回歸：賣點文字在描述欄、模型全標 BULLET[0]，兩筆保留並校正欄位")
+    void keepsFindingsWhenModelMislabelsField() {
+        CopyText descOnly = new CopyText("雙韻綠茶", List.of(),
+                "身體輕盈到想原地轉圈，吃完大餐也能輕鬆走出餐廳。");
+        stubReturning(new LlmCheckResult(List.of(
+                new LlmFinding("BULLET", 0, "身體輕盈到想原地轉圈", "MEDIUM",
+                        "準則第4條第3款", "暗示改變人體生理功能", "飲用後口感清爽。"),
+                new LlmFinding("BULLET", 0, "吃完大餐也能輕鬆走出餐廳", "MEDIUM",
+                        "準則第4條第3款", "暗示改變人體生理功能", "餐後飲用，提供清新口感。"))));
+
+        List<ComplianceFinding> findings = checker.check(descOnly, "法規摘要", List.of());
+
+        assertEquals(2, findings.size());
+        assertEquals(ComplianceField.DESCRIPTION, findings.get(0).field());
+        assertNull(findings.get(0).bulletIndex());
+        assertEquals(0, findings.get(0).start());
+        assertEquals(ComplianceField.DESCRIPTION, findings.get(1).field());
+        assertTrue(findings.get(1).start() > findings.get(0).end());
+    }
+
+    @Test
+    @DisplayName("bulletIndex 標錯時自動校正到正確賣點")
+    void correctsWrongBulletIndex() {
+        stubReturning(new LlmCheckResult(List.of(
+                finding("BULLET", 0, "清爽酸甜", "HINT"))));
+
+        List<ComplianceFinding> findings = checker.check(copy, "法規摘要", List.of());
+
+        assertEquals(1, findings.size());
+        assertEquals(1, findings.get(0).bulletIndex());
+    }
+
     private void stubReturning(LlmCheckResult result) {
         when(llmJsonCaller.call(anyString(), anyString(), any(LlmOptions.class),
                 eq(LlmCheckResult.class), any())).thenReturn(result);
