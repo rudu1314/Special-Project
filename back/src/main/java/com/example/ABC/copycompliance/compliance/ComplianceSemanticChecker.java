@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import com.example.ABC.copycompliance.compliance.dto.LlmCheckResult;
 import com.example.ABC.copycompliance.compliance.dto.LlmFinding;
+import com.example.ABC.copycompliance.llm.LlmImage;
 import com.example.ABC.copycompliance.llm.LlmJsonCaller;
 import com.example.ABC.copycompliance.llm.LlmOptions;
 
@@ -40,9 +41,13 @@ private static final String SYSTEM_PROMPT = """
 2. 同一片段在不同欄位或同一欄位出現多次，每一處各回報一筆。
 3. legalBasis 只能引用提供的法規摘要或規則中出現的條文，不可自行編造條號；找不到依據就不要回報。
 4. riskLevel 只能是 HIGH（醫療效能等明確違規）、MEDIUM（誇大或易誤導）、HINT（建議人工確認）。
-5. field 只能是 TITLE、BULLET、DESCRIPTION；field 為 BULLET 時 bulletIndex 是第幾點（0 起算），否則填 null。
+5. field 只能是 TITLE、BULLET、DESCRIPTION、IMAGE；field 為 BULLET 時 bulletIndex 是第幾點（0 起算），否則填 null。IMAGE 是商品圖上的文字或畫面意象，matchedText 填圖上原文，畫面意象填簡短描述。
 6. 案例只能作為判斷參考，不能取代法規條文；不得把案例情節當成商品事實。
 7. 沒有發現任何風險時，回傳 {"findings": []}。
+8. 只回報明確宣稱療效、疾病預防治療、維持或改變人體生理功能、保證效果、絕對化用語、醫事人員推薦等具體違規宣稱。單純描述口味、香氣、口感、食用情境或主觀感受（如清爽、順口、好喝、舒適感受），且未宣稱會造成生理改變者，不回報。
+9. 免責或中性限定語本身不回報，例如「視個人體質而定」「感受因人而異」「本品為一般食品／一般飲品」「非醫療用品」；不得把限定語當成風險片段。
+10. 不確定是否違規時列 HINT，不要列 MEDIUM；列 MEDIUM 必須能指出具體的誤導宣稱是什麼。語意模糊但沒有具體宣稱者不回報。
+11. suggestion 的範例句必須本身合規、能通過本檢核：只能寫口味、香氣、口感、食用情境與原文事實，不得含提神、輕盈、舒適、放鬆、身體變好等生理感受效果宣稱，也不得用「感受因人而異」這類句子替代功效宣稱。
 
 只輸出 JSON，不要加說明文字，格式如下：
 {"findings": [{"field": "DESCRIPTION", "bulletIndex": null, "matchedText": "原文中的風險片段",
@@ -63,9 +68,21 @@ this.llmJsonCaller = llmJsonCaller;
 * @return 已驗證、位置由後端算好的 findings；驗證不過的單筆已被丟棄
 */
 public List<ComplianceFinding> check(CopyText copy, String legalSummary, List<String> semanticRules) {
+return check(copy, legalSummary, semanticRules, null);
+}
+
+/** 附商品圖時改用 vision 模型，一併檢查圖上的文字與畫面意象。 */
+public List<ComplianceFinding> check(CopyText copy, String legalSummary, List<String> semanticRules,
+LlmImage image) {
+String userPrompt = buildUserPrompt(copy, legalSummary, semanticRules)
++ (image == null ? ""
+: "\n\n【商品圖】另附一張商品圖，請讀取圖上所有文字並檢查畫面意象（如醫療意象、"
++ "醫事人員、療效暗示圖示）；圖上的風險 field 填 IMAGE，matchedText 填圖上原文，"
++ "畫面意象填簡短描述。圖上文字與文案重複時只回報一次，優先填 IMAGE。");
 LlmCheckResult result = llmJsonCaller.call(
 SYSTEM_PROMPT,
-buildUserPrompt(copy, legalSummary, semanticRules),
+userPrompt,
+image,
 LlmOptions.forCheck(), // temperature 0，檢核要穩定
 LlmCheckResult.class,
 ComplianceSemanticChecker::isStructurallyValid);
@@ -106,9 +123,20 @@ Map<String, Integer> nextSearchPos = new HashMap<>(); // 同一片段多次出�
 for (LlmFinding f: raw) {
 ComplianceField field = parseEnum(ComplianceField.class, f.field());
 RiskLevel risk = parseEnum(RiskLevel.class, f.riskLevel());
-String text = field == null? null: textOf(copy, field, f.bulletIndex());
-if (field == null || risk == null || text == null
+if (field == null || risk == null
 || isBlank(f.matchedText()) || isBlank(f.legalBasis()) || isBlank(f.reason())) {
+log.warn("丟棄格式不完整的 LLM finding：{}", f);
+continue;
+}
+// 商品圖沒有對應的文案欄位，textOf(IMAGE) 回 null，必須在查文案位置之前先處理，
+// 否則圖上風險會被當成格式不完整丟棄。
+if (field == ComplianceField.IMAGE) {
+findings.add(new ComplianceFinding(field, null, f.matchedText(), 0, f.matchedText().length(),
+risk, f.legalBasis(), f.reason(), nullToEmpty(f.suggestion())));
+continue;
+}
+String text = textOf(copy, field, f.bulletIndex());
+if (text == null) {
 log.warn("丟棄格式不完整的 LLM finding：{}", f);
 continue;
 }
@@ -133,6 +161,7 @@ private String textOf(CopyText copy, ComplianceField field, Integer bulletIndex)
 return switch (field) {
 case TITLE -> copy.title();
 case DESCRIPTION -> copy.description();
+case IMAGE -> null; // 商品圖沒有對應文字欄位
 case BULLET -> (copy.bullets()!= null && bulletIndex!= null
 && bulletIndex >= 0 && bulletIndex < copy.bullets().size())
 ? copy.bullets().get(bulletIndex): null;

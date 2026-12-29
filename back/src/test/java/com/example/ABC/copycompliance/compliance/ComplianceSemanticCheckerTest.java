@@ -166,6 +166,24 @@ class ComplianceSemanticCheckerTest {
                 () -> checker.check(copy, "法規摘要", List.of()));
     }
 
+    @Test
+    @DisplayName("商品圖風險保留：IMAGE 沒有文案欄位，不可被當格式不完整丟棄")
+    void keepsImageFindings() {
+        stubReturning(new LlmCheckResult(List.of(
+                finding("IMAGE", null, "穩定血壓", "HIGH"),
+                finding("IMAGE", null, "醫師推薦", "MEDIUM"),
+                finding("DESCRIPTION", null, "有助降血壓", "HIGH"))));
+
+        List<ComplianceFinding> findings = checker.check(copy, "法規摘要", List.of());
+
+        assertEquals(3, findings.size());
+        assertEquals(ComplianceField.IMAGE, findings.get(0).field());
+        assertNull(findings.get(0).bulletIndex());
+        assertEquals("穩定血壓", findings.get(0).matchedText());
+        assertEquals(ComplianceField.IMAGE, findings.get(1).field());
+        assertEquals("醫師推薦", findings.get(1).matchedText());
+    }
+
     private void stubReturning(LlmCheckResult result) {
         when(llmJsonCaller.call(anyString(), anyString(), any(LlmOptions.class),
                 eq(LlmCheckResult.class), any())).thenReturn(result);

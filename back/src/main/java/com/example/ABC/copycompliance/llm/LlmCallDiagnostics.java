@@ -21,11 +21,21 @@ final class LlmCallDiagnostics {
     }
 
     static Failure classify(RestClientException error) {
+        return classify(error, null);
+    }
+
+    static Failure classify(RestClientException error, String model) {
         Throwable root = deepestCause(error);
         String causeType = root.getClass().getSimpleName();
         if (error instanceof RestClientResponseException response) {
             int status = response.getStatusCode().value();
-            return new Failure("HTTP_ERROR", status, causeType, "AI 服務回傳 HTTP " + status);
+            String message = status == 404
+                    ? "AI 服務回傳 HTTP 404：找不到模型「" + displayModel(model) + "」，請確認 LLM_MODEL／LLM_VISION_MODEL "
+                            + "是該服務帳號實際可用的模型名稱"
+                    : status == 401 || status == 403
+                            ? "AI 服務回傳 HTTP " + status + "：金鑰無效或無權限，請確認 LLM_API_KEY"
+                            : "AI 服務回傳 HTTP " + status;
+            return new Failure("HTTP_ERROR", status, causeType, message);
         }
 
         Throwable current = error;
@@ -56,6 +66,18 @@ final class LlmCallDiagnostics {
             return new Failure("CONNECTION_ERROR", null, causeType, "AI 連線失敗");
         }
         return new Failure("CLIENT_ERROR", null, causeType, "AI 服務呼叫失敗");
+    }
+
+    /** 模型欄位若誤填金鑰（gsk_／sk- 開頭）絕不回顯，避免金鑰出現在畫面與截圖。 */
+    private static String displayModel(String model) {
+        if (model == null) {
+            return "";
+        }
+        String trimmed = model.trim();
+        if (trimmed.startsWith("gsk_") || trimmed.startsWith("sk-") || trimmed.length() > 80) {
+            return "（看起來像金鑰而非模型名稱，已隱藏）";
+        }
+        return trimmed;
     }
 
     private static boolean isTimeout(String message) {

@@ -139,9 +139,13 @@ public class ComplianceRuleChecker {
                 .thenComparingInt(f -> f.riskLevel().ordinal()));
         List<ComplianceFinding> kept = new ArrayList<>();
         for (ComplianceFinding f : sorted) {
+            // 商品圖風險沒有文案位置（start 一律 0），不能用位置重疊去重，
+            // 否則圖上不同風險會互相吃掉；同文案才算重複。
             boolean overlaps = kept.stream().anyMatch(k -> k.field() == f.field()
                     && java.util.Objects.equals(k.bulletIndex(), f.bulletIndex())
-                    && k.start() < f.end() && f.start() < k.end());
+                    && (f.field() == ComplianceField.IMAGE
+                            ? k.matchedText().equals(f.matchedText())
+                            : k.start() < f.end() && f.start() < k.end()));
             if (!overlaps) kept.add(f);
         }
         kept.sort(Comparator.comparingInt((ComplianceFinding f) -> f.field().ordinal())

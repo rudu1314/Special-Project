@@ -10,7 +10,7 @@ interface ReviewIssue {
   rule: string;
   reason: string;
   suggestion: string;
-  field: 'TITLE' | 'BULLET' | 'DESCRIPTION';
+  field: 'TITLE' | 'BULLET' | 'DESCRIPTION' | 'IMAGE';
   bulletIndex: number | null;
   start: number;
   end: number;
@@ -22,7 +22,7 @@ interface LlmCheckResponse {
   submittable: boolean;
   summary: { high: number; medium: number; hint: number };
   findings: Array<{
-    field: 'TITLE' | 'BULLET' | 'DESCRIPTION';
+    field: 'TITLE' | 'BULLET' | 'DESCRIPTION' | 'IMAGE';
     bulletIndex: number | null;
     matchedText: string;
     start: number;
@@ -110,16 +110,20 @@ editCopyId: number | null = null;
   private checkSeq = 0;
 
   // AI 直接修改（單一欄位改寫）狀態
+  checkWaitSeconds = 0;
   rewritingIssueId: number | null = null;
+  modifyingAll = false;
+  modifiedSinceCheck = false;
   rewriteWaitSeconds = 0;
   rewriteError = '';
   lastRewrite: {
-    field: 'TITLE' | 'BULLET' | 'DESCRIPTION';
+    field: 'TITLE' | 'BULLET' | 'DESCRIPTION' | 'IMAGE';
     bulletIndex: number | null;
     previous: string;
     applied: string;
     issue: ReviewIssue;
   } | null = null;
+  private rewriteStack: NonNullable<CopiesCreateComponent['lastRewrite']>[] = [];
   private savedCopy = {
     title: this.copyTitle,
     points: [...this.sellingPoints],
@@ -129,6 +133,8 @@ editCopyId: number | null = null;
   isEditing = false;
   showHistory = false;
   imageName = '';
+  imageBase64 = '';
+  imageContentType = '';
 
   constructor(
     private readonly http: HttpClient,
@@ -408,9 +414,9 @@ this.http.post<CopyCreateResponse>(
     const bullets = this.sellingPoints.map((point) => point.trim()).filter(Boolean);
     const description = this.description.trim();
 
-    if (!title && bullets.length === 0 && !description) {
+    if (!title && bullets.length === 0 && !description && !this.imageBase64) {
       this.reviewState = 'error';
-      this.reviewError = '請至少輸入標題、賣點或描述其中一項，再進行 LLM 檢核。';
+      this.reviewError = '請至少輸入標題、賣點或描述其中一項，或上傳商品圖，再進行 LLM 檢核。';
       return;
     }
 
@@ -418,6 +424,10 @@ this.http.post<CopyCreateResponse>(
     const snapshot = JSON.stringify({ title, bullets, description });
     this.checking = true;
     this.reviewState = 'checking';
+    this.lastRewrite = null;
+    this.rewriteStack = [];
+    this.rewriteError = '';
+    this.modifiedSinceCheck = false;
     this.reviewError = '';
     this.reviewNote = '';
     this.reviewStale = false;
@@ -427,14 +437,20 @@ this.http.post<CopyCreateResponse>(
     this.mediumRiskCount = 0;
     this.lowRiskCount = 0;
 
-    const runLlmCheck = (): void => {
-      const request: { title: string; bullets: string[]; description: string; categoryId?: number } = {
+    const runLlmCheck = (attempt = 0): void => {
+      const request: { title: string; bullets: string[]; description: string; categoryId?: number;
+        imageBase64?: string; imageContentType?: string } = {
         title,
         bullets,
         description
       };
       if (this.categoryId !== null) {
         request.categoryId = this.categoryId;
+      }
+      if (this.imageBase64) {
+        // 附商品圖一起檢核圖上文字與畫面（後端用 vision 模型看圖）。
+        request.imageBase64 = this.imageBase64;
+        request.imageContentType = this.imageContentType;
       }
 
       this.http
@@ -478,10 +494,30 @@ this.http.post<CopyCreateResponse>(
           },
           error: (error) => {
             if (seq !== this.checkSeq) return;
-            this.checking = false;
-            this.reviewState = 'error';
             console.error('LLM 檢核失敗：', error);
-            this.reviewError = this.describeCheckError(error);
+            if (error?.status === 503 && attempt < 2) {
+              // 限流自動重試：倒數等待額度恢復後重送，不用使用者一直手動按。
+              this.checkWaitSeconds = 25;
+              const timer = setInterval(() => {
+                if (seq !== this.checkSeq) {
+                  clearInterval(timer);
+                  this.checkWaitSeconds = 0;
+                  return;
+                }
+                this.checkWaitSeconds -= 1;
+                if (this.checkWaitSeconds <= 0) {
+                  clearInterval(timer);
+                  runLlmCheck(attempt + 1);
+                }
+              }, 1000);
+              return;
+            }
+            this.checking = false;
+            this.checkWaitSeconds = 0;
+            this.reviewState = 'error';
+            this.reviewError = error?.status === 503
+              ? 'AI 額度還沒恢復（檢核與改寫共用每分鐘額度，已自動重試 2 次），請等約 1 分鐘後再按「重新 LLM 檢核」。'
+              : this.describeCheckError(error);
           }
         });
     };
@@ -608,13 +644,45 @@ submitForReview(): void {
    * 因為檢核本身已用掉每分鐘額度的大半，緊接著改寫很容易被擋。
    */
   applySuggestion(issueId: number): void {
+    void this.modifyIssue(issueId);
+  }
+
+  /** 全部直接修改：逐筆處理清單裡所有風險，改完的逐筆消失。 */
+  async modifyAllIssues(): Promise<void> {
+    if (this.modifyingAll || this.checking || !this.issues.length) return;
+    this.modifyingAll = true;
+    this.rewriteError = '';
+    const pending = this.issues.filter((issue) => issue.field !== 'IMAGE');
+    let failed = 0;
+    for (const issue of pending) {
+      if (!this.issues.some((item) => item.id === issue.id)) continue;
+      const done = await this.modifyIssue(issue.id);
+      if (!done) failed += 1;
+    }
+    this.modifyingAll = false;
+    if (failed > 0 && !this.rewriteError) {
+      this.rewriteError = `有 ${failed} 筆還沒修改成功，請看上方提示或稍後再按一次。`;
+    }
+  }
+
+  private async modifyIssue(issueId: number): Promise<boolean> {
     const issue = this.issues.find((item) => item.id === issueId);
-    if (!issue || this.rewritingIssueId !== null || this.checking) return;
+    if (!issue || this.rewritingIssueId !== null || this.checking) return false;
 
     const fieldText = this.fieldTextOf(issue);
     if (!fieldText.includes(issue.phrase)) {
+      // 同一欄位先前已直接修改過（AI 改寫回傳的是整個欄位），
+      // 這筆的詞句已被前一次改寫一併移除，視為已處理：卡片消失、計數扣掉，
+      // 不再呼叫 AI，也不報錯。復原時只把卡片與計數還原，欄位不動。
+      const alreadyRewritten = this.rewriteStack.some(
+        (item) => item.field === issue.field && item.bulletIndex === issue.bulletIndex);
+      if (alreadyRewritten) {
+        this.rewriteError = '';
+        this.applyRewrite(issue, fieldText, fieldText);
+        return true;
+      }
       this.rewriteError = '這個詞句已不在目前文案中，請重新 LLM 檢核後再修改。';
-      return;
+      return false;
     }
     this.rewriteError = '';
 
@@ -623,7 +691,7 @@ submitForReview(): void {
       let next = fieldText.replace(issue.phrase, replacement);
       next = next.replace(/。。/g, '。').replace(/，，/g, '，');
       this.applyRewrite(issue, fieldText, next);
-      return;
+      return true;
     }
 
     this.rewritingIssueId = issueId;
@@ -642,7 +710,7 @@ submitForReview(): void {
     if (this.categoryId !== null) {
       request['categoryId'] = this.categoryId;
     }
-    this.requestRewrite(issue, fieldText, request, 0);
+    return this.requestRewrite(issue, fieldText, request, 0);
   }
 
   /** 從改寫建議裡取出範例句，例如：改為中性敘述，如「喝完後或許會讓你感到滿意」等。 */
@@ -659,7 +727,8 @@ submitForReview(): void {
     fieldText: string,
     request: Record<string, unknown>,
     attempt: number
-  ): void {
+  ): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
     this.http
       .post<{ rewrittenText: string }>('http://localhost:8080/api/v1/compliance/rewrite', request)
       .subscribe({
@@ -669,13 +738,16 @@ submitForReview(): void {
           const rewritten = (data.rewrittenText || '').trim();
           if (!rewritten) {
             this.rewriteError = 'AI 沒有回傳改寫內容，請再按一次「直接幫我修改」。';
+            resolve(false);
             return;
           }
           if (this.fieldTextOf(issue) !== fieldText) {
             this.rewriteError = '文案在 AI 修改期間已變更，為避免覆蓋你的輸入，未套用改寫結果。';
+            resolve(false);
             return;
           }
           this.applyRewrite(issue, fieldText, rewritten);
+          resolve(true);
         },
         error: (error) => {
           console.error('AI 直接修改失敗：', error);
@@ -687,7 +759,7 @@ submitForReview(): void {
               this.rewriteWaitSeconds -= 1;
               if (this.rewriteWaitSeconds <= 0) {
                 clearInterval(timer);
-                this.requestRewrite(issue, fieldText, request, attempt + 1);
+                void this.requestRewrite(issue, fieldText, request, attempt + 1).then(resolve);
               }
             }, 1000);
             return;
@@ -697,8 +769,10 @@ submitForReview(): void {
           this.rewriteError = rateLimited
             ? 'AI 額度還沒恢復（檢核和改寫共用每分鐘額度），請等約 1 分鐘後再按「直接幫我修改」，文案沒有被改動。'
             : this.describeCheckError(error).replaceAll('LLM 檢核', 'AI 修改');
+          resolve(false);
         }
       });
+    });
   }
 
   /** 套用改寫：更新欄位、移除該筆風險、計數同步扣掉，並保留復原。 */
@@ -710,6 +784,7 @@ submitForReview(): void {
       applied: next,
       issue
     };
+    this.rewriteStack.push(this.lastRewrite);
     this.setFieldText(issue, next);
     this.issues = this.issues.filter((item) => item.id !== issue.id);
     if (issue.level === 'high') this.highRiskCount = Math.max(0, this.highRiskCount - 1);
@@ -725,6 +800,7 @@ submitForReview(): void {
         description: issue.field === 'DESCRIPTION' ? previous : this.description
       };
     }
+    this.modifiedSinceCheck = true;
     this.reviewStale = this.issues.length > 0;
     this.focusField(issue);
   }
@@ -744,7 +820,8 @@ submitForReview(): void {
       else if (issue.level === 'medium') this.mediumRiskCount += 1;
       else this.lowRiskCount += 1;
     }
-    this.lastRewrite = null;
+    this.rewriteStack = this.rewriteStack.filter((item) => item !== this.lastRewrite);
+    this.lastRewrite = this.rewriteStack[this.rewriteStack.length - 1] ?? null;
     this.reviewStale = true;
   }
 
@@ -782,9 +859,25 @@ submitForReview(): void {
 
     if (file.size > 5 * 1024 * 1024) {
       this.imageName = '檔案超過 5 MB，請重新選擇';
+      this.imageBase64 = '';
+      this.imageContentType = '';
       return;
     }
 
     this.imageName = file.name;
+    this.imageContentType = file.type;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      this.imageBase64 = result.includes(',') ? result.split(',')[1] : '';
+      if (!this.imageBase64) {
+        this.imageName = '商品圖讀取失敗，請重新選擇';
+      }
+    };
+    reader.onerror = () => {
+      this.imageBase64 = '';
+      this.imageName = '商品圖讀取失敗，請重新選擇';
+    };
+    reader.readAsDataURL(file);
   }
 }

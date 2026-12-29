@@ -69,6 +69,22 @@ class ComplianceRuleCheckerTest {
     }
 
     @Test
+    @DisplayName("商品圖不同風險不互相去重，同文案才去重")
+    void deduplicateKeepsDistinctImageFindings() {
+        List<ComplianceFinding> findings = ComplianceRuleChecker.deduplicate(List.of(
+                new ComplianceFinding(ComplianceField.IMAGE, null, "穩定血壓", 0, 4,
+                        RiskLevel.HIGH, "準則第5條", "醫療效能", "移除圖上文字"),
+                new ComplianceFinding(ComplianceField.IMAGE, null, "醫師推薦", 0, 4,
+                        RiskLevel.MEDIUM, "準則第4條", "醫事人員推薦", "移除圖上文字"),
+                new ComplianceFinding(ComplianceField.IMAGE, null, "穩定血壓", 0, 4,
+                        RiskLevel.HIGH, "準則第5條", "醫療效能", "移除圖上文字")));
+
+        assertEquals(2, findings.size());
+        assertTrue(findings.stream().anyMatch(f -> f.matchedText().equals("穩定血壓")));
+        assertTrue(findings.stream().anyMatch(f -> f.matchedText().equals("醫師推薦")));
+    }
+
+    @Test
     @DisplayName("資料庫沒有啟用規則時明確報錯，不全部放行")
     void failsWhenNoRulesLoaded() {
         ComplianceRuleChecker empty = new ComplianceRuleChecker(List.of());

@@ -88,7 +88,7 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
             log.info("LLM 呼叫完成，耗時={}ms，分類追蹤={}", elapsedMillis(startedAt), MDC.get("classificationId"));
             return response.choices().get(0).message().content();
         } catch (RestClientException ex) {
-            LlmCallDiagnostics.Failure failure = LlmCallDiagnostics.classify(ex);
+            LlmCallDiagnostics.Failure failure = LlmCallDiagnostics.classify(ex, model);
             log.warn("LLM 服務呼叫失敗，原因={}，耗時={}ms，HTTP 狀態={}，例外類型={}，分類追蹤={}",
                     failure.kind(), elapsedMillis(startedAt), failure.httpStatus(), failure.causeType(),
                     MDC.get("classificationId"));

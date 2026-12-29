@@ -109,10 +109,16 @@
           <p class="review-state">尚未檢核。按下方「LLM 檢核」，會用目前的標題、賣點與描述呼叫 LLM 檢核，結果會顯示在這裡。</p>
         }
         @if (reviewState === 'checking') {
-          <p class="review-state">LLM 檢核中，請稍候…</p>
+          <p class="review-state">{{ checkWaitSeconds > 0 ? 'AI 額度忙碌中，' + checkWaitSeconds + ' 秒後自動重試檢核…' : 'LLM 檢核中，請稍候…' }}</p>
         }
         @if (reviewState === 'error') {
           <p class="review-state review-error">{{ reviewError }}</p>
+        }
+        @if (issues.length > 1) {
+          <button class="outline-button modify-all-button" type="button" (click)="modifyAllIssues()"
+            [disabled]="modifyingAll || rewritingIssueId !== null || checking">
+            {{ modifyingAll ? '全部修改中...' : '全部直接修改（' + issues.length + ' 筆）' }}
+          </button>
         }
         @if (reviewStale && reviewState === 'done') {
           <p class="review-state review-stale">文案已修改，以下是修改前的 LLM 檢核結果，請重新檢核。</p>
@@ -124,7 +130,7 @@
                 <span>{{ issue.level === 'high' ? '!' : issue.level === 'medium' ? '▲' : '●' }}</span> {{ issue.level === 'high' ? '高風險' : issue.level === 'medium' ? '中風險' : '提示' }}
               </span>
               <strong>「{{ issue.phrase }}」</strong>
-              <span class="rule-label">LLM 檢核</span>
+              <span class="rule-label">{{ issue.field === 'IMAGE' ? '商品圖檢核' : 'LLM 檢核' }}</span>
             </div>
             <dl class="issue-details">
               <dt>條文依據</dt><dd>{{ issue.rule }}</dd>
@@ -134,20 +140,24 @@
               <strong><span aria-hidden="true">●</span> 改寫建議</strong>
               <p>{{ issue.suggestion }}</p>
             </div>
-            <button class="outline-button modify-button" type="button" (click)="applySuggestion(issue.id)"
-              [disabled]="rewritingIssueId !== null || checking">
-              <span aria-hidden="true">✎</span> {{ rewritingIssueId === issue.id ? (rewriteWaitSeconds > 0 ? '等待額度恢復 ' + rewriteWaitSeconds + ' 秒' : 'AI 修改中...') : '直接幫我修改' }}
-            </button>
+            @if (issue.field === 'IMAGE') {
+              <p class="review-note">這是商品圖上的風險，無法直接修改文字；請依建議修改商品圖後重新上傳，再按「重新 LLM 檢核」。</p>
+            } @else {
+              <button class="outline-button modify-button" type="button" (click)="applySuggestion(issue.id)"
+                [disabled]="rewritingIssueId !== null || checking || modifyingAll">
+                <span aria-hidden="true">✎</span> {{ rewritingIssueId === issue.id ? (rewriteWaitSeconds > 0 ? '等待額度恢復 ' + rewriteWaitSeconds + ' 秒' : 'AI 修改中...') : '直接幫我修改' }}
+              </button>
+            }
           </article>
         }
         @if (reviewState === 'done' && issues.length === 0) {
-          <p class="all-clear">LLM 檢核完成，未發現風險項目。</p>
+          <p class="all-clear">{{ modifiedSinceCheck ? '清單裡的風險已全部修改完。重新 LLM 檢核可確認整體結果。' : 'LLM 檢核完成，未發現風險項目。' }}</p>
         }
         @if (rewriteError) {
           <p class="review-state review-error">{{ rewriteError }}</p>
         }
         @if (lastRewrite) {
-          <p class="review-note">已直接修改該欄位，該筆風險已移除。確認內容後可重新 LLM 檢核整體結果。
+          <p class="review-note">已直接修改該欄位，該筆風險已移除。清單裡剩下的其他風險還沒改，可逐筆修改或按「全部直接修改」。
             <button class="outline-button undo-rewrite-button" type="button" (click)="undoRewrite()">復原上次修改</button>
           </p>
         }

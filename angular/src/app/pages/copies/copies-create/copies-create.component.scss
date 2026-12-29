@@ -146,6 +146,7 @@ button { font: inherit; cursor: pointer; }
 .suggestion p { margin: 5px 0 0; font-size: 13px; line-height: 1.55; }
 .modify-button { min-height: 36px; font-size: 13px; }
 .undo-rewrite-button { min-height: 30px; margin-left: 8px; font-size: 12px; }
+.modify-all-button { min-height: 38px; margin-bottom: 12px; font-size: 13px; font-weight: 700; }
 .all-clear { margin: 0; padding: 18px; border-radius: 8px; background: #e6f5ec; color: #28613d; font-size: 14px; }
 
 @media (max-width: 1050px) {
