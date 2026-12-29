@@ -1,12 +1,17 @@
 package com.example.ABC.service;
 
 import java.util.List;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.example.ABC.dto.ComplianceRuleResponse;
 import com.example.ABC.dto.CreateComplianceRuleRequest;
@@ -46,6 +51,26 @@ public class ComplianceRuleService {
 	        );
 	}
 	
+	/** 驗證方法 */
+	private void validatePattern(String matchType, String pattern) {
+		if(!"REGEX".equalsIgnoreCase(matchType)) return;
+		
+		if(pattern == null || pattern.isBlank()) {
+			throw new BizException(
+					RspCode.PARAM_ERROR,
+					"REGEX 規則必須提供比對內容");
+		}
+		
+		try {
+			Pattern.compile(pattern);
+		}catch(PatternSyntaxException ex) {
+			throw new BizException(
+					RspCode.PARAM_ERROR,
+					"REGEX 格式錯誤：" + ex.getDescription());
+		}
+		
+	}
+	
 	/** 根據 categoryId 以及 enabled 的規則查詢功能<br> 
 	 * 參數為 null 時代表不對該參數篩選，皆為空值等於 findAll*/
 	@Transactional(readOnly = true)
@@ -64,6 +89,9 @@ public class ComplianceRuleService {
 	public AppResponse<ComplianceRuleResponse> createRule(
 			CreateComplianceRuleRequest request){
 		// 先確認 request 沒有問題
+		// 在 matchType=REGEX 時驗證 REGEX 表示式，避免無效 regex
+		validatePattern(request.matchType(), request.pattern());
+		
 		// 排除相同 ruleCode 的狀況
 		if(complianceRuleRepository.existsByRuleCode(request.ruleCode())) {
 			throw new BizException(
@@ -112,11 +140,13 @@ public class ComplianceRuleService {
 	public AppResponse<ComplianceRuleResponse> updateRule(
 			Long id,
 			UpdateComplianceRuleRequest request){
+		// 在 matchType=REGEX 時驗證 REGEX 表示式，避免無效 regex
+		validatePattern(request.matchType(), request.pattern());
+		
 		ComplianceRule rule = complianceRuleRepository.findById(id).
 				orElseThrow(() -> new BizException(RspCode.NOT_FOUND, "ComplianceRule not found: " + id));
 		
 		// 根據 request 更新 rule 欄位
-		// TODO: 根據 request 更新 rule 
 		// ruleCode 若已被其他規則使用，回傳重複錯誤
 		if (complianceRuleRepository.existsByRuleCodeAndIdNot(
 		        request.ruleCode(), id)) {
