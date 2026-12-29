@@ -104,4 +104,9 @@ export class ProductsListComponent implements OnInit {
       queryParams: { productId }
     });
   }
+  editProduct(productId: number): void {
+  this.router.navigate(['/products-editor'], {
+    queryParams: { id: productId }
+  });
+}
 }

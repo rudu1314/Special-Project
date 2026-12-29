@@ -25,6 +25,12 @@ interface CopyVersion {
   title: string;
   points: string[];
   description: string;
+
+  // FR-10：該版本的法規檢核結果
+  checkStatus?: string;
+  highRiskCount?: number;
+  mediumRiskCount?: number;
+  lowRiskCount?: number;
 }
 
 // 後端審核紀錄 DTO
@@ -112,13 +118,32 @@ selectCopy(id: number): void {
     ).subscribe({
       next: (data) => {
         this.versions = data.map(version => ({
-          id: version.versionNo,
-          createdAt: version.createdAt,
-          title: version.title ?? '',
-          points: version.bullets ?? [],
-          description: version.description ?? ''
-        }));
+  id: version.versionNo,
+  createdAt: version.createdAt,
+  title: version.title ?? '',
+  points: version.bullets ?? [],
+  description: version.description ?? ''
+}));
 
+// 逐一取得每個版本的法規檢核結果
+this.versions.forEach(version => {
+  this.http.get<any>(
+    `http://localhost:8080/copies/${id}/versions/${version.id}/check`
+  ).subscribe({
+    next: (result) => {
+      version.checkStatus = result.status;
+      version.highRiskCount = result.highRiskCount;
+      version.mediumRiskCount = result.mediumRiskCount;
+      version.lowRiskCount = result.lowRiskCount;
+    },
+    error: (error) => {
+      console.error(
+        `取得第 ${version.id} 版檢核結果失敗：`,
+        error
+      );
+    }
+  });
+});
         this.currentVersion = Math.max(
           0,
           ...this.versions.map(version => version.id)

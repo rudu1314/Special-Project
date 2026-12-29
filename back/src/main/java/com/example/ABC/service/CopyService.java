@@ -374,7 +374,20 @@ public class CopyService {
         // 整理檢核結果回傳前端
         return getCopyCheckResponse(copy, version);
     }
+ // 查詢指定版本的法規檢核結果（FR-10）
+    @Transactional(readOnly = true)
+    public CopyCheckResponse getVersionCheckResult(
+            Long copyId, Integer versionNo) {
 
+        Copy copy = getCopyById(copyId);
+
+        CopyVersion version = copyVersionRepository
+                .findByCopyIdAndVersionNo(copyId, versionNo)
+                .orElseThrow(() ->
+                        new RuntimeException("找不到指定的文案版本"));
+
+        return getCopyCheckResponse(copy, version);
+    }
     // 整理法規檢核結果
     private CopyCheckResponse getCopyCheckResponse(
             Copy copy,

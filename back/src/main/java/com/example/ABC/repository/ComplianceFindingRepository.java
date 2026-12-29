@@ -1,4 +1,3 @@
-
 package com.example.ABC.repository;
 
 import java.util.List;
@@ -11,6 +10,8 @@ public interface ComplianceFindingRepository
         extends JpaRepository<ComplianceFinding, Long> {
 
     List<ComplianceFinding> findByCopyVersion_Copy_Id(Long copyId);
+
+    List<ComplianceFinding> findByCopyVersion_Id(Long versionId);
 
     long countByCopyVersion_Copy_IdAndRiskLevel(
             Long copyId, String riskLevel);

@@ -72,7 +72,14 @@
 
                 <td>
                   <span class="risk-badge">
-                    已儲存
+                    @if (version.checkStatus) {
+                      {{ version.checkStatus }}
+                      （高風險 {{ version.highRiskCount ?? 0 }}、
+                      中風險 {{ version.mediumRiskCount ?? 0 }}、
+                      低風險 {{ version.lowRiskCount ?? 0 }}）
+                    } @else {
+                      尚無檢核紀錄
+                    }
                   </span>
                 </td>
               </tr>

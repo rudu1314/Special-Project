@@ -144,12 +144,15 @@ export class ProductsEditorComponent implements OnInit {
     this.saving = true;
     this.http.post<ProductResponse>(this.apiUrl, request).subscribe({
       next: (result) => {
-        this.savedProduct = result;
-        this.saved = true;
-        this.showToast = true;
-        this.saving = false;
-        setTimeout(() => this.closeToast(), 3000);
-      },
+      this.savedProduct = result;
+      this.saved = true;
+      this.saving = false;
+
+      // 新增商品成功後，直接前往文案匯入頁
+      void this.router.navigate(['/copies-import'], {
+        queryParams: { productId: result.id },
+      });
+    },
       error: (error) => {
         console.error('新增商品失敗：', error);
         this.errorMessage =
