@@ -40,22 +40,6 @@ public class ProductsController {
         return ResponseEntity.ok(results);
     }
 
-    @GetMapping(path = "/api/products/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Transactional
-    public ResponseEntity<?> getProduct(@PathVariable("id") Long id) {
-        List<Product> matches = entityManager.createQuery(
-                "select p from Product p join fetch p.category where p.id = :id", Product.class)
-            .setParameter("id", id)
-            .getResultList();
-        if (matches.isEmpty()) return ResponseEntity.notFound().build();
-
-        Product product = matches.get(0);
-        return ResponseEntity.ok(new ProductDetailsResponse(
-            product.getId(), product.getName(), product.getCategory().getName(),
-            product.getChannel(), product.getSpec(), product.getIngredients(),
-            product.getOrigin(), product.getSellingPoints()));
-    }
-
     @PostMapping(
         path = "/api/products/edit",
         consumes = MediaType.APPLICATION_JSON_VALUE,

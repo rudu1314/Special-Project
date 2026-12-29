@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.annotation.PathVariable;
 
 import com.example.ABC.entity.Category;
 import com.example.ABC.entity.Product;
@@ -54,6 +55,18 @@ public class ProductController {
                 .toList();
 
         return ResponseEntity.ok(products);
+    }
+ // 查詢單筆商品
+    @GetMapping("/{id}")
+    @Transactional(readOnly = true)
+    public ResponseEntity<ProductResponse> getProduct(
+            @PathVariable("id") Long id) {
+
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "找不到指定商品"));
+
+        return ResponseEntity.ok(toResponse(product));
     }
 
     // 新增商品

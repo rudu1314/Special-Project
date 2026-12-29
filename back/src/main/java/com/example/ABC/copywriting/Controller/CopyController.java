@@ -95,7 +95,15 @@ public class CopyController {
             @PathVariable("id") Long id) {
         return ResponseEntity.ok(copyService.checkCompliance(id));
     }
+ // FR-10：查詢指定版本的法規檢核結果
+    @GetMapping("/{id}/versions/{versionNo}/check")
+    public ResponseEntity<CopyCheckResponse> getVersionCheckResult(
+            @PathVariable("id") Long id,
+            @PathVariable("versionNo") Integer versionNo) {
 
+        return ResponseEntity.ok(
+                copyService.getVersionCheckResult(id, versionNo));
+    }
     // 送審商品文案
     @PostMapping("/{id}/submit")
     public ResponseEntity<Copy> submitForReview(
