@@ -106,41 +106,44 @@ public class ComplianceRuleChecker {
         if (text == null || text.isBlank()) return;
         
         for (Rule rule : rules) {
-        	switch(rule.matchType()) {
-        		case "KEYWORD"->{ // 關鍵字比對
-        			int from = 0;
-        			while(true) {
-        				int start = text.indexOf(rule.pattern(), from);
-        				if(start < 0) break;
-        				add(field, bulletIndex, text, start ,start + rule.pattern().length(), rule, findings, allowSpans);
-        				from = start + Math.max(1, rule.pattern().length());
-        			}
-        		}
-        		case "SEMETIC" ->{ // 語意判斷（LLM，待實作）
-	        		continue;
-	        	}
-	        	case "REGEX" ->{ // 正規表示比對邏輯
-	        		Matcher m = Pattern.compile(rule.pattern()).matcher(text);
-	        		while (m.find()) add(field, bulletIndex, text, m.start(), m.end(), rule, findings, allowSpans);
-	        	}
-	        	default ->{ // 未知類型處理
-	        		throw new IllegalStateException(
-	        				"規則" + rule.code() + "的 matchType 不合法：" + rule.matchType);
-	        	}
-	        }
-//            if ("SEMANTIC".equals(rule.matchType())) continue;
-//            if ("REGEX".equals(rule.matchType())) {
-//                Matcher m = Pattern.compile(rule.pattern()).matcher(text);
-//                while (m.find()) add(field, bulletIndex, text, m.start(), m.end(), rule, findings, allowSpans);
-//            } else {
-//                int from = 0;
-//                while (true) {
-//                    int start = text.indexOf(rule.pattern(), from);
-//                    if (start < 0) break;
-//                    add(field, bulletIndex, text, start, start + rule.pattern().length(), rule, findings, allowSpans);
-//                    from = start + Math.max(1, rule.pattern().length());
-//                }
-//            }
+//        	switch(rule.matchType()) {
+//        		case "KEYWORD"->{ // 關鍵字比對
+//        			int from = 0;
+//        			while(true) {
+//        				int start = text.indexOf(rule.pattern(), from);
+//        				if(start < 0) break;
+//        				add(field, bulletIndex, text, start ,start + rule.pattern().length(), rule, findings, allowSpans);
+//        				from = start + Math.max(1, rule.pattern().length());
+//        			}
+//        		}
+//        		case "SEMETIC" ->{ // 語意判斷（LLM，待實作）
+//	        		continue;
+//	        	}
+//	        	case "REGEX" ->{ // 正規表示比對邏輯
+//	        		Matcher m = Pattern.compile(rule.pattern()).matcher(text);
+//	        		while (m.find()) add(field, bulletIndex, text, m.start(), m.end(), rule, findings, allowSpans);
+//	        	}
+//	        	default ->{ // 未知類型處理
+//	        		throw new IllegalStateException(
+//	        				"規則" + rule.code() + "的 matchType 不合法：" + rule.matchType);
+//	        	}
+//	        }
+            if ("SEMANTIC".equals(rule.matchType())) continue;
+            else if ("REGEX".equals(rule.matchType())) {
+                Matcher m = Pattern.compile(rule.pattern()).matcher(text);
+                while (m.find()) add(field, bulletIndex, text, m.start(), m.end(), rule, findings, allowSpans);
+            } else if("KEYWORD".equals(rule.matchType())) {
+                int from = 0;
+                while (true) {
+                    int start = text.indexOf(rule.pattern(), from);
+                    if (start < 0) break;
+                    add(field, bulletIndex, text, start, start + rule.pattern().length(), rule, findings, allowSpans);
+                    from = start + Math.max(1, rule.pattern().length());
+                }
+            } else {
+            	throw new IllegalStateException(
+        				"規則" + rule.code() + "的 matchType 不合法：" + rule.matchType);
+            }
         }
     }
 

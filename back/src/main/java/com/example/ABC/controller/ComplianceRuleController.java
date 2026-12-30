@@ -27,7 +27,6 @@ public class ComplianceRuleController {
 	@Autowired ComplianceRuleService complianceService;
 	
 	// 規則查詢與維護
-	
 	/** 查詢規則 */
 	@GetMapping("/rules")
 	public AppResponse<List<ComplianceRuleResponse>> getRules(
@@ -37,13 +36,19 @@ public class ComplianceRuleController {
 		return complianceService.getRulesByFilter(categoryId, enabled);
 	}
 	
-	// TODO: 規則新增
+	/** 規則新增 */
 	@PostMapping("/rules")
 	public AppResponse<ComplianceRuleResponse> createRule(
 			@Valid @RequestBody CreateComplianceRuleRequest request){
 		return complianceService.createRule(request);
 	}
 	
+	/** 批次新增規則*/
+	@PostMapping("/rules/batch")
+	public AppResponse<List<ComplianceRuleResponse>> createRules(
+	        @Valid @RequestBody List<@Valid CreateComplianceRuleRequest> requests) {
+	    return complianceService.createRules(requests);
+	}
 	
 	/** 規則編輯 */
 	@PutMapping("/rules")

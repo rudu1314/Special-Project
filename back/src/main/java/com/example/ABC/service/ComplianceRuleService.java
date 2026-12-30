@@ -6,12 +6,10 @@ import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.example.ABC.dto.ComplianceRuleResponse;
 import com.example.ABC.dto.CreateComplianceRuleRequest;
@@ -30,6 +28,7 @@ public class ComplianceRuleService {
 	@Autowired CategoryRepository categoryRepository;
 	@Autowired JdbcTemplate jdbcTemplate;
 	
+	// helper
 	/** 正規化傳入的資料（轉大寫）*/
 	private String normalizeCode(String value) {
 		return value.trim().toUpperCase(java.util.Locale.ROOT);
@@ -71,6 +70,22 @@ public class ComplianceRuleService {
 		
 	}
 	
+	/** 檢查 DB 唯一鍵名稱的 helper */
+	private boolean isRuleCodeConstraintViolation(Throwable error) {
+	    Throwable current = error;
+
+	    while (current != null) {
+	        if (current instanceof org.hibernate.exception.ConstraintViolationException ex) {
+	            return "uk_compliance_rules_code".equalsIgnoreCase(ex.getConstraintName());
+	        }
+	        current = current.getCause();
+	    }
+
+	    return false;
+	}
+	
+	// 主要服務層方法
+	
 	/** 根據 categoryId 以及 enabled 的規則查詢功能<br> 
 	 * 參數為 null 時代表不對該參數篩選，皆為空值等於 findAll*/
 	@Transactional(readOnly = true)
@@ -89,14 +104,14 @@ public class ComplianceRuleService {
 	public AppResponse<ComplianceRuleResponse> createRule(
 			CreateComplianceRuleRequest request){
 		// 先確認 request 沒有問題
-		// 在 matchType=REGEX 時驗證 REGEX 表示式，避免無效 regex
+		// 在 matchType=REGEX 時驗證 regex 表示式，避免無效 regex
 		validatePattern(request.matchType(), request.pattern());
 		
 		// 排除相同 ruleCode 的狀況
-		if(complianceRuleRepository.existsByRuleCode(request.ruleCode())) {
+		if(complianceRuleRepository.existsByRuleCode(request.ruleCode().trim())) {
 			throw new BizException(
 					RspCode.DUPLICATE_ERROR,
-					"ruleCode already exists: "+ request.ruleCode());
+					"ruleCode 已經存在： "+ request.ruleCode());
 		}
 		
 		// 確定 request 所設的 category 存在並且取出該資料
@@ -117,8 +132,18 @@ public class ComplianceRuleService {
 		rule.setSuggestion(request.suggestion());
 		// 預設ComplianceRule在剛建立時的 enabled 為 true，不需要另外設定。
 		
-		ComplianceRule savedRule = complianceRuleRepository.save(rule);
-		return AppResponse.success(ToResponse(savedRule));
+		// 單筆新增加上 flush 機制來處裡兩個單筆請求同時通過檢查的情況，避免 PR 錯誤
+		try {
+			ComplianceRule savedRule = complianceRuleRepository.saveAndFlush(rule);
+			return AppResponse.success(ToResponse(savedRule));
+		}catch(DataIntegrityViolationException ex) {
+			if(isRuleCodeConstraintViolation(ex)) {
+				throw new BizException(
+						RspCode.DUPLICATE_ERROR,
+						"ruleCode 已經存在：" + request.ruleCode().trim());
+			}
+			throw ex;
+		}
 	}
 	
 	
@@ -179,5 +204,88 @@ public class ComplianceRuleService {
 		
 	}
 	
-	
+	/** 讓 CSV 批次新增方法<br> 
+	 *  此功能目的在於確保匯入CSV時是整批成功或是整批失敗<br>
+	 *  不會有只匯入一部分的狀況
+	 *  */
+	@Transactional
+	public AppResponse<List<ComplianceRuleResponse>> createRules(
+	        List<CreateComplianceRuleRequest> requests) {
+		
+		// 確認至少有一筆 request
+	    if (requests == null || requests.isEmpty()) {
+	        throw new BizException(RspCode.PARAM_ERROR, "請至少提供一筆規則");
+	    }
+	    
+	    // 在 matchType=REGEX 時驗證 REGEX 表示式，避免無效 regex
+	    requests.forEach(request -> validatePattern(request.matchType(), request.pattern()));
+	    
+	    List<String> ruleCodes = requests.stream()
+	            .map(request -> request.ruleCode().trim())
+	            .toList();
+
+	    // 先擋同一份 CSV 裡的重複 ruleCode
+	    if (ruleCodes.stream().distinct().count() != ruleCodes.size()) {
+	        throw new BizException(
+	                RspCode.DUPLICATE_ERROR,
+	                "匯入資料含有重複的 ruleCode");
+	    }
+
+	    // 再擋資料庫裡已存在的 ruleCode
+	    List<String> existingCodes = ruleCodes.stream()
+	            .filter(complianceRuleRepository::existsByRuleCode)
+	            .toList();
+
+	    if (!existingCodes.isEmpty()) {
+	        throw new BizException(
+	                RspCode.DUPLICATE_ERROR,
+	                "ruleCode 已存在：" + String.join(", ", existingCodes));
+	    }
+
+	    List<Long> categoryIds = requests.stream()
+	            .map(CreateComplianceRuleRequest::categoryId)
+	            .distinct()
+	            .toList();
+	    
+	    // 品項檢查
+	    var categories = categoryRepository.findAllById(categoryIds).stream()
+	            .collect(java.util.stream.Collectors.toMap(Category::getId, category -> category));
+
+	    if (categories.size() != categoryIds.size()) {
+	        throw new BizException(RspCode.NOT_FOUND, "匯入資料包含不存在的品類");
+	    }
+	    
+	    // 對 CSV 內資料的檢查後都沒問題，開始新增資料
+	    List<ComplianceRule> rules = requests.stream()
+	            .map(request -> {
+	                ComplianceRule rule = new ComplianceRule();
+	                rule.setRuleCode(request.ruleCode().trim());
+	                rule.setCategory(categories.get(request.categoryId()));
+	                rule.setMatchType(normalizeCode(request.matchType()));
+	                rule.setPattern(request.pattern());
+	                rule.setRiskLevel(normalizeCode(request.riskLevel()));
+	                rule.setLegalBasis(request.legalBasis().trim());
+	                rule.setReason(request.reason().trim());
+	                rule.setSuggestion(request.suggestion());
+	                rule.setEnabled(true);
+	                return rule;
+	            })
+	            .toList();
+
+	    try {
+	        // flush 讓唯一鍵衝突在方法內發生，才能轉成一致的 API 錯誤
+	        List<ComplianceRule> savedRules =
+	                complianceRuleRepository.saveAllAndFlush(rules);
+
+	        return AppResponse.success(
+	                savedRules.stream().map(this::ToResponse).toList());
+	    } catch (DataIntegrityViolationException ex) {
+	        if (isRuleCodeConstraintViolation(ex)) {
+	            throw new BizException(
+	                    RspCode.DUPLICATE_ERROR,
+	                    "匯入期間發現已存在的 ruleCode，整批資料未匯入");
+	        }
+	        throw ex;
+	    }
+	}
 }
