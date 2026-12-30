@@ -49,10 +49,10 @@ class ComplianceCheckControllerTest {
     @Test
     @DisplayName("有高風險 finding 時 hasIssues=true 且不可送審")
     void returnsIssuesAndBlocksSubmission() throws Exception {
-        when(semanticChecker.check(any(CopyText.class), anyString(), anyList()))
-                .thenReturn(List.of(new ComplianceFinding(
+        when(semanticChecker.checkWithImageText(any(CopyText.class), anyString(), anyList(), any()))
+                .thenReturn(new ComplianceSemanticChecker.SemanticCheckOutcome(List.of(new ComplianceFinding(
                         ComplianceField.DESCRIPTION, null, "有助降血壓", 5, 10,
-                        RiskLevel.HIGH, "準則第 5 條第 1 款", "涉及醫療效能宣稱", "改為描述風味")));
+                        RiskLevel.HIGH, "準則第 5 條第 1 款", "涉及醫療效能宣稱", "改為描述風味")), null));
 
         mockMvc.perform(post("/api/v1/compliance/check")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -71,8 +71,8 @@ class ComplianceCheckControllerTest {
     @Test
     @DisplayName("沒有 finding 時 hasIssues=false 且可以送審")
     void returnsCleanWhenNoFindings() throws Exception {
-        when(semanticChecker.check(any(CopyText.class), anyString(), anyList()))
-                .thenReturn(List.of());
+        when(semanticChecker.checkWithImageText(any(CopyText.class), anyString(), anyList(), any()))
+                .thenReturn(new ComplianceSemanticChecker.SemanticCheckOutcome(List.of(), null));
 
         mockMvc.perform(post("/api/v1/compliance/check")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -83,6 +83,23 @@ class ComplianceCheckControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasIssues").value(false))
                 .andExpect(jsonPath("$.submittable").value(true));
+    }
+
+    @Test
+    @DisplayName("附商品圖檢核：回應帶 imageText 圖上轉錄文字")
+    void returnsImageTextWhenImageAttached() throws Exception {
+        when(semanticChecker.checkWithImageText(any(CopyText.class), anyString(), anyList(), any()))
+                .thenReturn(new ComplianceSemanticChecker.SemanticCheckOutcome(List.of(),
+                        "台南青仁黑豆茶\n無咖啡因"));
+
+        mockMvc.perform(post("/api/v1/compliance/check")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"","bullets":[],"description":"",
+                                 "imageBase64":"iVBORw0KGgo=","imageContentType":"image/png"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageText").value("台南青仁黑豆茶\n無咖啡因"));
     }
 
     @Test
@@ -99,7 +116,7 @@ class ComplianceCheckControllerTest {
     @Test
     @DisplayName("LLM 未設定或回應錯誤時回 502 並帶訊息")
     void mapsLlmFailureTo502() throws Exception {
-        when(semanticChecker.check(any(CopyText.class), anyString(), anyList()))
+        when(semanticChecker.checkWithImageText(any(CopyText.class), anyString(), anyList(), any()))
                 .thenThrow(new LlmBadResponseException("尚未設定 LLM_BASE_URL，無法呼叫 AI 服務"));
 
         mockMvc.perform(post("/api/v1/compliance/check")

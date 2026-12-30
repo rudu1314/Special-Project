@@ -34,6 +34,8 @@ interface LlmCheckResponse {
   }>;
   disclaimer: string;
   categoryName?: string;
+  /** 圖上逐字轉錄文字（同一次 vision 檢核回傳）：附圖檢核才有，圖上無文字為空字串，沒附圖為 null。 */
+  imageText?: string | null;
 }
 
 interface CopyVersionApiResponse {
@@ -135,6 +137,8 @@ editCopyId: number | null = null;
   imageName = '';
   imageBase64 = '';
   imageContentType = '';
+  // 圖片裡的文字：null=尚未檢核或沒附圖（不顯示）；''=檢核完成但圖上無文字；其餘為轉錄內容。
+  imageText: string | null = null;
 
   constructor(
     private readonly http: HttpClient,
@@ -432,6 +436,7 @@ this.http.post<CopyCreateResponse>(
     this.reviewNote = '';
     this.reviewStale = false;
     // 檢核中先清掉舊結果，避免把舊結果誤認成這次的。
+    this.imageText = null;
     this.issues = [];
     this.highRiskCount = 0;
     this.mediumRiskCount = 0;
@@ -447,7 +452,8 @@ this.http.post<CopyCreateResponse>(
       if (this.categoryId !== null) {
         request.categoryId = this.categoryId;
       }
-      if (this.imageBase64) {
+      const sentImage = !!this.imageBase64;
+      if (sentImage) {
         // 附商品圖一起檢核圖上文字與畫面（後端用 vision 模型看圖）。
         request.imageBase64 = this.imageBase64;
         request.imageContentType = this.imageContentType;
@@ -485,6 +491,9 @@ this.http.post<CopyCreateResponse>(
             this.highRiskCount = data.summary?.high ?? this.issues.filter((i) => i.level === 'high').length;
             this.mediumRiskCount = data.summary?.medium ?? this.issues.filter((i) => i.level === 'medium').length;
             this.lowRiskCount = data.summary?.hint ?? this.issues.filter((i) => i.level === 'hint').length;
+            // 圖片裡的文字顯示在商品圖區塊下方；只顯示，不填入文案欄位。
+            // 舊後端沒回 imageText 時維持 null 不顯示，避免誤報圖上無文字。
+            this.imageText = sentImage && typeof data.imageText === 'string' ? data.imageText : null;
             this.reviewState = 'done';
             this.reviewNote = [
               this.reviewNote,
@@ -856,6 +865,8 @@ submitForReview(): void {
     const file = (event.target as HTMLInputElement).files?.[0];
 
     if (!file) return;
+    // 換圖後舊的圖上文字不再適用，先清除，按檢核後才顯示新圖的。
+    this.imageText = null;
 
     if (file.size > 5 * 1024 * 1024) {
       this.imageName = '檔案超過 5 MB，請重新選擇';

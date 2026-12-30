@@ -182,3 +182,8 @@ button { font: inherit; cursor: pointer; }
 .edit-actions { display: flex; align-items: center; gap: 14px; margin: 16px 0 4px; }
 .save-version-button { display: inline-flex; min-height: 32px; align-items: center; gap: 7px; padding: 0 12px; border: 0; border-radius: 6px; background: #7838d2; color: #fff; font-size: 12px; font-weight: 700; }
 .cancel-edit-button { padding: 7px 0; border: 0; background: transparent; color: #7132b8; font-size: 12px; }
+
+.image-text-block { margin-top: 14px; padding: 12px 14px; border-radius: 8px; background: #ffffff; border: 1px solid #d7e5f7; }
+.image-text-block h4 { margin: 0 0 8px; color: #172b45; font-size: 14px; }
+.image-text-block .image-text-content { margin: 0; color: #24344d; font-size: 14px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.image-text-block .image-text-empty { margin: 0; color: #596578; font-size: 13px; }

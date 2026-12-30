@@ -122,7 +122,8 @@ public class ComplianceCheckController {
             String disclaimer,
             String categoryName,
             long lawArticlesUsed,
-            long casesUsed) {
+            long casesUsed,
+            String imageText) {
     }
 
     public record RewriteRequest(
@@ -186,8 +187,10 @@ public class ComplianceCheckController {
             legalContext = LEGAL_SUMMARY;
         }
         semanticRules.addAll(EXTRA_SEMANTIC_RULES);
-        List<ComplianceFinding> semanticFindings = semanticChecker.check(copy, legalContext, semanticRules,
-                image);
+        // 同一次 vision 呼叫一併拿圖上轉錄文字，只顯示用，不進規則檢核。
+        ComplianceSemanticChecker.SemanticCheckOutcome outcome =
+                semanticChecker.checkWithImageText(copy, legalContext, semanticRules, image);
+        List<ComplianceFinding> semanticFindings = outcome.findings();
         List<ComplianceFinding> merged = new java.util.ArrayList<>(ruleFindings);
         merged.addAll(semanticFindings);
         List<ComplianceFinding> findings = ComplianceRuleChecker.deduplicate(merged);
@@ -205,7 +208,8 @@ public class ComplianceCheckController {
                 "檢核結果僅供風險提示，不構成法律意見；未標示風險不代表一定合法，最終仍需人工確認。",
                 checkContext == null ? "食品（舊版相容模式）" : checkContext.categoryName(),
                 checkContext == null ? 0 : checkContext.articleCount(),
-                checkContext == null ? 0 : checkContext.caseCount());
+                checkContext == null ? 0 : checkContext.caseCount(),
+                outcome.imageText());
     }
 
     /** 商品圖（選填）：base64 解碼並驗證格式與大小，沒附圖回 null。 */

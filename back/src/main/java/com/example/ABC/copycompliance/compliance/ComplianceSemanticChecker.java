@@ -43,15 +43,17 @@ private static final String SYSTEM_PROMPT = """
 4. riskLevel 只能是 HIGH（醫療效能等明確違規）、MEDIUM（誇大或易誤導）、HINT（建議人工確認）。
 5. field 只能是 TITLE、BULLET、DESCRIPTION、IMAGE；field 為 BULLET 時 bulletIndex 是第幾點（0 起算），否則填 null。IMAGE 是商品圖上的文字或畫面意象，matchedText 填圖上原文，畫面意象填簡短描述。
 6. 案例只能作為判斷參考，不能取代法規條文；不得把案例情節當成商品事實。
-7. 沒有發現任何風險時，回傳 {"findings": []}。
+7. 沒有發現任何風險時 findings 回傳空清單（附圖時 imageText 仍要照第 13 點填）。
 8. 只回報明確宣稱療效、疾病預防治療、維持或改變人體生理功能、保證效果、絕對化用語、醫事人員推薦等具體違規宣稱。單純描述口味、香氣、口感、食用情境或主觀感受（如清爽、順口、好喝、舒適感受），且未宣稱會造成生理改變者，不回報。
 9. 免責或中性限定語本身不回報，例如「視個人體質而定」「感受因人而異」「本品為一般食品／一般飲品」「非醫療用品」；不得把限定語當成風險片段。
 10. 不確定是否違規時列 HINT，不要列 MEDIUM；列 MEDIUM 必須能指出具體的誤導宣稱是什麼。語意模糊但沒有具體宣稱者不回報。
 11. 最多回報 8 筆；legalBasis 只寫條號或準則名稱（40 字內），reason 60 字內，suggestion 50 字內，不要長篇引用條文全文。
 12. suggestion 的範例句必須本身合規、能通過本檢核：只能寫口味、香氣、口感、食用情境與原文事實，不得含提神、輕盈、舒適、放鬆、身體變好等生理感受效果宣稱，也不得用「感受因人而異」這類句子替代功效宣稱。
+13. 附商品圖時，另在 imageText 逐字轉錄圖上所有看得見的文字，保留原本換行，不要翻譯、不要摘要、不要補上圖上沒有的字；圖上沒有任何文字時 imageText 填空字串。沒附商品圖時 imageText 填 null。
 
 只輸出 JSON，不要加說明文字，格式如下：
-{"findings": [{"field": "DESCRIPTION", "bulletIndex": null, "matchedText": "原文中的風險片段",
+{"imageText": "圖上逐字轉錄的文字（沒附圖填 null，圖上無文字填空字串）",
+"findings": [{"field": "DESCRIPTION", "bulletIndex": null, "matchedText": "原文中的風險片段",
 "riskLevel": "HIGH", "legalBasis": "本次提供資料中可引用的法條或準則",
 "reason": "依據提供的資料說明風險", "suggestion": "依據原文可支持的事實提供中性改寫"}]}
 """;
@@ -75,11 +77,25 @@ return check(copy, legalSummary, semanticRules, null);
 /** 附商品圖時改用 vision 模型，一併檢查圖上的文字與畫面意象。 */
 public List<ComplianceFinding> check(CopyText copy, String legalSummary, List<String> semanticRules,
 LlmImage image) {
+return checkWithImageText(copy, legalSummary, semanticRules, image).findings();
+}
+
+/** 檢核結果加圖上轉錄文字：imageText 只供顯示，不進規則檢核、不自動填入文案。 */
+public record SemanticCheckOutcome(List<ComplianceFinding> findings, String imageText) {
+}
+
+/**
+* 同 check，但一併回傳圖上逐字轉錄文字（同一次 vision 呼叫，不另外呼叫 LLM）。
+* 沒附圖時 imageText 為 null；附圖但圖上無文字（或模型沒回）時為空字串。
+*/
+public SemanticCheckOutcome checkWithImageText(CopyText copy, String legalSummary,
+List<String> semanticRules, LlmImage image) {
 String userPrompt = buildUserPrompt(copy, legalSummary, semanticRules)
 + (image == null ? ""
 : "\n\n【商品圖】另附一張商品圖，請讀取圖上所有文字並檢查畫面意象（如醫療意象、"
 + "醫事人員、療效暗示圖示）；圖上的風險 field 填 IMAGE，matchedText 填圖上原文，"
-+ "畫面意象填簡短描述。圖上文字與文案重複時只回報一次，優先填 IMAGE。");
++ "畫面意象填簡短描述。圖上文字與文案重複時只回報一次，優先填 IMAGE。"
++ "另外把圖上所有文字逐字轉錄到 imageText，保留換行；圖上沒有文字時 imageText 填空字串。");
 LlmCheckResult result = llmJsonCaller.call(
 SYSTEM_PROMPT,
 userPrompt,
@@ -87,7 +103,17 @@ image,
 LlmOptions.forCheck(), // temperature 0，檢核要穩定
 LlmCheckResult.class,
 ComplianceSemanticChecker::isStructurallyValid);
-return locateAll(copy, result.findings());
+return new SemanticCheckOutcome(locateAll(copy, result.findings()),
+image == null ? null : normalizeImageText(result.imageText()));
+}
+
+/** 轉錄文字只顯示用：去頭尾空白、保留換行，上限 2000 字避免異常長輸出。 */
+private static String normalizeImageText(String imageText) {
+if (imageText == null) {
+return "";
+}
+String t = imageText.strip();
+return t.length() <= 2000 ? t : t.substring(0, 2000) + "…";
 }
 
 /**
@@ -97,7 +123,8 @@ return locateAll(copy, result.findings());
 private static boolean isStructurallyValid(LlmCheckResult result) {
 return result.findings()!= null
 && result.findings().size() <= 50
-&& result.findings().stream().allMatch(Objects::nonNull);
+&& result.findings().stream().allMatch(Objects::nonNull)
+&& (result.imageText() == null || result.imageText().length() <= 20000);
 }
 
 private String buildUserPrompt(CopyText copy, String legalSummary, List<String> semanticRules) {

@@ -91,8 +91,18 @@
             </label>
             <input id="product-image" class="file-input" type="file" accept="image/jpeg,image/png,image/webp" (change)="onImageSelected($event)" />
           </div>
-          <p>可以附一張商品圖（JPEG、PNG、WebP，5 MB 以內），檢核時會一併檢查圖上的文字與畫面，例如醫療意象。</p>
+          <p>可以附一張商品圖（JPEG、PNG、WebP，5 MB 以內），檢核時會一併檢查圖上的文字與畫面，例如醫療意象；按檢核後，下方會顯示圖片裡辨識出的文字。</p>
           @if (imageName) { <span class="selected-file">已選擇：{{ imageName }}</span> }
+          @if (imageText !== null) {
+            <div class="image-text-block">
+              <h4>圖片裡的文字</h4>
+              @if (imageText) {
+                <p class="image-text-content">{{ imageText }}</p>
+              } @else {
+                <p class="image-text-empty">這張圖片裡沒有辨識到文字。</p>
+              }
+            </div>
+          }
         </section>
 
         <section class="auxiliary-card prompt-card">
