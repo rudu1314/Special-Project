@@ -23,6 +23,12 @@ interface CategoryOption {
   name: string;
 }
 
+interface TemplateOption {
+  categoryId: number;
+  channel: string;
+  enabled: boolean;
+}
+
 @Component({
   selector: 'app-products-editor',
   standalone: true,
@@ -38,6 +44,10 @@ export class ProductsEditorComponent implements OnInit {
   categories: CategoryOption[] = [];
   categoriesLoading = false;
   categoriesError = '';
+  channels: string[] = [];
+  channelsLoading = false;
+  channelsError = '';
+  private channelRequest = 0;
 
   readonly maxSellingPoints = 5;
   readonly maxSellingPointLength = 50;
@@ -75,11 +85,14 @@ export class ProductsEditorComponent implements OnInit {
         next: (product) => {
           this.productName = product.name;
           this.categoryId = product.categoryId ?? null;
-          if (this.categoryId === null && product.category) {
-            this.pendingCategoryName = product.category;
+          this.channel = product.channel ?? '';
+          const categoryName = product.categoryName || product.category;
+          if (this.categoryId === null && categoryName) {
+            this.pendingCategoryName = categoryName;
             this.resolveCategory();
+          } else {
+            this.loadChannels(this.channel);
           }
-          this.channel = product.channel;
           this.spec = product.spec ?? '';
           this.ingredients = product.ingredients ?? '';
           this.origin = product.origin ?? '';
@@ -105,7 +118,60 @@ export class ProductsEditorComponent implements OnInit {
     if (category) {
       this.categoryId = category.id;
       this.pendingCategoryName = '';
+      this.loadChannels(this.channel);
     }
+  }
+
+  onCategoryChange(id: number | null): void {
+    this.categoryId = id;
+    this.loadChannels();
+  }
+
+  private loadChannels(preferredChannel = ''): void {
+    const request = ++this.channelRequest;
+    const categoryId = this.categoryId;
+    this.channel = '';
+    this.channels = [];
+    this.channelsError = '';
+    this.channelsLoading = false;
+    if (categoryId === null) return;
+
+    this.channelsLoading = true;
+    this.http.get<TemplateOption[]>('/backend/templates', {
+      params: { categoryId },
+    }).subscribe({
+      next: (templates) => {
+        if (request !== this.channelRequest) return;
+        this.channels = [...new Set(templates
+          .filter((template) => template.enabled && template.categoryId === categoryId)
+          .map((template) => template.channel?.trim())
+          .filter((channel): channel is string => !!channel))];
+        this.channel = this.channels.find(
+          (channel) => channel.toUpperCase() === preferredChannel.trim().toUpperCase(),
+        ) ?? '';
+        this.channelsLoading = false;
+        if (!this.channels.length) {
+          this.channelsError = '此品類尚無啟用中的通路模板，請先至後台建立或啟用模板。';
+        } else if (preferredChannel && !this.channel) {
+          this.channelsError = '原通路的模板已停用，請重新選擇通路。';
+        }
+      },
+      error: () => {
+        if (request !== this.channelRequest) return;
+        this.channelsLoading = false;
+        this.channelsError = '無法載入通路模板，請重新選擇品類或稍後重試。';
+      },
+    });
+  }
+
+  channelLabel(channel: string): string {
+    const labels: Record<string, string> = {
+      WEBSITE: '電商網站',
+      SOCIAL: '社群',
+      ECOMMERCE: '電商',
+      RETAIL: '實體通路',
+    };
+    return labels[channel.toUpperCase()] ?? channel;
   }
 
   loadCategories(): void {
@@ -165,8 +231,8 @@ export class ProductsEditorComponent implements OnInit {
       this.errorMessage = '請選擇商品分類';
       return;
     }
-    if (!this.channel) {
-      this.errorMessage = '請選擇銷售通路';
+    if (this.channelsLoading || !this.channels.includes(this.channel)) {
+      this.errorMessage = '請選擇此品類有啟用模板的通路';
       return;
     }
     if (this.filledSellingPointCount === 0) {

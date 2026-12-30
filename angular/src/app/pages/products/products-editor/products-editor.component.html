@@ -27,7 +27,7 @@
       <div class="form-row">
         <label class="field field-select">
           <span class="field-label">品類 <b>*</b></span>
-          <select required name="category" [(ngModel)]="categoryId">
+          <select required name="category" [ngModel]="categoryId" (ngModelChange)="onCategoryChange($event)">
             <option [ngValue]="null" disabled>
               {{ categoriesLoading ? "品類載入中…" : "品類" }}
             </option>
@@ -44,14 +44,19 @@
             aria-label="目標通路"
             name="channel"
             [(ngModel)]="channel"
+            [disabled]="categoryId === null || channelsLoading || channels.length === 0"
           >
-            <option value="" disabled>目標通路 *</option>
-            <option value="ECOMMERCE">電商</option>
-            <option value="RETAIL">實體通路</option>
+            <option value="" disabled>{{ channelsLoading ? "通路載入中…" : "選擇目標通路" }}</option>
+            @for (option of channels; track option) {
+              <option [value]="option">{{ channelLabel(option) }}</option>
+            }
           </select>
           <small>選項來自這個品類啟用中的文案模板</small>
         </label>
       </div>
+      @if (channelsError) {
+        <p class="load-error" role="status">{{ channelsError }}</p>
+      }
 
       <div class="field-group">
         <input

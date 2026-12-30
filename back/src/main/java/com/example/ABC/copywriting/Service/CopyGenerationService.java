@@ -2,11 +2,14 @@ package com.example.ABC.copywriting.Service;
 
 
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.ABC.copycompliance.compliance.ComplianceCheckService;
+import com.example.ABC.copycompliance.compliance.ComplianceFinding;
 import com.example.ABC.copycompliance.compliance.CopyText;
 import com.example.ABC.copycompliance.compliance.RiskLevel;
 import com.example.ABC.copywriting.Dto.GenerateCopyRequest;
@@ -28,6 +31,7 @@ import jakarta.transaction.Transactional;
 @Service
 public class CopyGenerationService {
 
+    private static final int MAX_REWRITES = 2;
     private final ProductRepository productRepository;
     private final CopyTemplateRepository copyTemplateRepository;
     private final CopyRepository copyRepository;
@@ -36,15 +40,19 @@ public class CopyGenerationService {
     private final OpenRouterClient openRouterClient;
     private final LlmCopyContentParser llmCopyContentParser;
     private final ComplianceCheckService complianceCheckService;
+    private final CopyRewriteService copyRewriteService;
+    private final CopyFormatValidator copyFormatValidator;
     
     public CopyGenerationService(ProductRepository productRepository,
-    		CopyTemplateRepository copyTemplateRepository,
-    		CopyRepository copyRepository,
-    		CopyVersionRepository copyVersionRepository,
-    		CopyPromptBuilder copyPromptBuilder,
-    		OpenRouterClient openRouterClient,
-    		LlmCopyContentParser llmCopyContentParser,
-    		ComplianceCheckService complianceCheckService) {
+            CopyTemplateRepository copyTemplateRepository,
+            CopyRepository copyRepository,
+            CopyVersionRepository copyVersionRepository,
+            CopyPromptBuilder copyPromptBuilder,
+            OpenRouterClient openRouterClient,
+            LlmCopyContentParser llmCopyContentParser,
+            ComplianceCheckService complianceCheckService,
+            CopyRewriteService copyRewriteService,
+            CopyFormatValidator copyFormatValidator) {
     	this.productRepository=productRepository;
     	this.copyTemplateRepository=copyTemplateRepository;
     	this.copyRepository=copyRepository;
@@ -53,6 +61,8 @@ public class CopyGenerationService {
     	this.openRouterClient=openRouterClient;
     	this.llmCopyContentParser=llmCopyContentParser;
     this.complianceCheckService=complianceCheckService;
+        this.copyRewriteService = copyRewriteService;
+        this.copyFormatValidator = copyFormatValidator;
     }
     
     @Transactional
@@ -78,26 +88,42 @@ public class CopyGenerationService {
         
         var generatedContent =
         llmCopyContentParser.parse(llmResult.content());
+        var formatIssues = copyFormatValidator.validate(template, generatedContent);
         
-        CopyText copyText = new CopyText(
-                generatedContent.title(),
-                generatedContent.bullets(),
-                generatedContent.description()
-        );
-
         var findings = complianceCheckService.check(
                 categoryId,
-                copyText
+                new CopyText(generatedContent.title(), generatedContent.bullets(),
+                        generatedContent.description())
         );
 
-        boolean hasHighRisk = findings.stream()
-                .anyMatch(f -> f.riskLevel() == RiskLevel.HIGH);
+        for (int attempt = 0; (hasBlockingFindings(findings) || !formatIssues.isEmpty())
+                && attempt < MAX_REWRITES; attempt++) {
+            var rewrite = copyRewriteService.rewrite(product, template, generatedContent, findings, formatIssues);
+            try {
+                generatedContent = llmCopyContentParser.parse(rewrite.content());
+            } catch (IllegalStateException ex) {
+                if (attempt == MAX_REWRITES - 1) {
+                    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                            "模型改寫結果格式不正確，請稍後再試", ex);
+                }
+                continue;
+            }
+            llmResult = rewrite;
+            formatIssues = copyFormatValidator.validate(template, generatedContent);
+            findings = complianceCheckService.check(categoryId,
+                    new CopyText(generatedContent.title(), generatedContent.bullets(),
+                            generatedContent.description()));
+        }
 
-        if (hasHighRisk) {
+        if (hasBlockingFindings(findings)) {
             throw new ResponseStatusException(
             		HttpStatus.UNPROCESSABLE_CONTENT,
-                    "生成文案含高風險內容，請重新生成或調整商品資料"
+                    "自動改寫後仍有風險內容，請稍後重試或調整商品資料"
             );
+        }
+        if (!formatIssues.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "文案尚未符合模板格式：" + String.join("；", formatIssues));
         }
         
         
@@ -127,6 +153,11 @@ public class CopyGenerationService {
                 savedVersion.getTitle(),
                 savedVersion.getBullets(),
                 savedVersion.getDescription());
+    }
+
+    private boolean hasBlockingFindings(List<ComplianceFinding> findings) {
+        return findings.stream().anyMatch(f -> f.riskLevel() == RiskLevel.HIGH
+                || f.riskLevel() == RiskLevel.MEDIUM);
     }
 
 
