@@ -9,8 +9,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
+//import org.springframework.web.bind.annotation.GetMapping;
+//import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,21 +24,21 @@ public class ProductsController {
         this.entityManager = entityManager;
     }
 
-    @GetMapping(path = "/api/products", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Transactional
-    public ResponseEntity<List<ProductListResponse>> listProducts() {
-        List<Product> products = entityManager.createQuery(
-                "select p from Product p join fetch p.category join fetch p.createdBy order by p.id desc",
-                Product.class)
-            .getResultList();
-
-        List<ProductListResponse> results = products.stream()
-            .map(product -> new ProductListResponse(
-                product.getId(), product.getName(), product.getCategory().getName(),
-                product.getChannel(), product.getCreatedBy().getName()))
-            .toList();
-        return ResponseEntity.ok(results);
-    }
+//    @GetMapping(path = "/api/products", produces = MediaType.APPLICATION_JSON_VALUE)
+//    @Transactional
+//    public ResponseEntity<List<ProductListResponse>> listProducts() {
+//        List<Product> products = entityManager.createQuery(
+//                "select p from Product p join fetch p.category join fetch p.createdBy order by p.id desc",
+//                Product.class)
+//            .getResultList();
+//
+//        List<ProductListResponse> results = products.stream()
+//            .map(product -> new ProductListResponse(
+//                product.getId(), product.getName(), product.getCategory().getName(),
+//                product.getChannel(), product.getCreatedBy().getName()))
+//            .toList();
+//        return ResponseEntity.ok(results);
+//    }
 
     @PostMapping(
         path = "/api/products/edit",

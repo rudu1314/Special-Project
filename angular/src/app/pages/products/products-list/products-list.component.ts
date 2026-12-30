@@ -98,7 +98,26 @@ export class ProductsListComponent implements OnInit {
         return channel;
     }
   }
+getFormattedDate(date: string | null): string {
+  if (!date) {
+    return '尚無更新紀錄';
+  }
 
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return '時間格式錯誤';
+  }
+
+  return parsedDate.toLocaleString('zh-TW', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+}
   createCopy(productId: number): void {
     this.router.navigate(['/copies-import'], {
       queryParams: { productId }
