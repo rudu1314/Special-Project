@@ -31,6 +31,10 @@
         [attr.aria-selected]="activeTab === 'template'" (click)="selectTab('template')">
         <span aria-hidden="true">✦</span> 用模板生成
       </button>
+      <button class="tab-button" type="button" role="tab" [class.active]="activeTab === 'manual'"
+        [attr.aria-selected]="activeTab === 'manual'" (click)="selectTab('manual')">
+        <span aria-hidden="true">✎</span> 手動輸入
+      </button>
       <button class="tab-button" type="button" role="tab" [class.active]="activeTab === 'import'"
         [attr.aria-selected]="activeTab === 'import'" (click)="selectTab('import')">
         <span aria-hidden="true">⇧</span> 匯入現成文案
@@ -39,151 +43,134 @@
 
     @if (activeTab === 'template') {
     <div class="tab-panel" role="tabpanel">
-      <p class="panel-description">AI 會依模板與商品資料產生標題、賣點與描述，接著自動做法規檢核。</p>
+      <p class="panel-description">選擇此商品類別的啟用模板，系統將產生標題、賣點與描述。</p>
       <label class="template-field" for="template-select">
         <span>模板 <b>*</b></span>
-        <select id="template-select" [value]="selectedTemplate" (change)="updateTemplate($any($event.target).value)">
-          <option value="ecommerce-v1">電商 模板 #1（v1）</option>
-          <option value="social-v1">社群 模板 #1（v1）</option>
+        <select id="template-select" [value]="selectedChannel"
+          [disabled]="isLoadingTemplates || templates.length === 0"
+          (change)="updateTemplate($any($event.target).value)">
+          <option value="">請選擇啟用模板</option>
+          @for (template of templates; track template.id) {
+            <option [value]="template.channel" [selected]="template.channel === selectedChannel">
+              {{ channelLabel(template.channel) }} 模板 #{{ template.id }}（v{{ template.version }}）
+            </option>
+          }
         </select>
         <span class="select-arrow" aria-hidden="true"></span>
       </label>
-      <p class="field-hint">只列出同品類、同通路且啟用中的模板</p>
-
-      @if (isGenerating) {
-      <section class="generation-status" role="status" aria-live="polite">
-        <div class="progress-track" aria-hidden="true">
-          <span class="progress-fill" [style.width.%]="progress"></span>
-        </div>
-        <p><strong>AI 生成並檢核中...</strong> 已等待 {{ elapsedSeconds }} 秒（通常 15 秒內完成）</p>
-        <button class="cancel-button" type="button" (click)="cancelGeneration()">
-          <span aria-hidden="true">×</span> 取消
-        </button>
-      </section>
+      @if (templateError) {
+        <p class="field-hint" role="alert">{{ templateError }}</p>
+      } @else if (isLoadingTemplates || isLoadingProduct) {
+        <p class="field-hint" role="status">載入模板中……</p>
+      } @else if (templates.length === 0 && productId !== null) {
+        <p class="field-hint">此商品類別目前沒有啟用中的模板。</p>
       } @else {
-      <button class="generate-button" type="button" (click)="startGeneration()">
+        <p class="field-hint">預設選擇商品通路；可切換其他已啟用的通路模板。</p>
+      }
+      <button class="generate-button" type="button"
+        [disabled]="productId === null || !selectedChannel || isLoadingTemplates"
+        (click)="startGeneration()">
         <span aria-hidden="true">✦</span> 生成
       </button>
-      }
+    </div>
+    } @else if (activeTab === 'manual') {
+    <div class="tab-panel import-panel" role="tabpanel">
+      <p class="panel-description">自行輸入商品文案，儲存後進行法規檢核。</p>
+      <div class="import-main">
+        <div class="import-form">
+          <label class="import-title-field" for="manual-title">
+            <span class="visually-hidden">標題 *</span>
+            <input id="manual-title" type="text" maxlength="100" placeholder="標題 *"
+              [value]="manualTitle" [disabled]="manualSaving || manualCopyId !== null"
+              (input)="manualTitle = $any($event.target).value" />
+          </label>
+          <span class="character-count">{{ manualTitle.length }} / 100</span>
+          <section class="selling-points" aria-labelledby="manual-points-heading">
+            <h2 id="manual-points-heading">賣點</h2>
+            @for (point of manualPoints; track $index; let i = $index) {
+              <label class="selling-point-field" [for]="'manual-point-' + i">
+                <span class="visually-hidden">賣點 {{ i + 1 }} *</span>
+                <input [id]="'manual-point-' + i" type="text" maxlength="100"
+                  [placeholder]="'賣點 ' + (i + 1) + ' *'" [value]="point"
+                  [disabled]="manualSaving || manualCopyId !== null"
+                  (input)="manualPoints[i] = $any($event.target).value" />
+                <span class="character-count">{{ point.length }} / 100</span>
+              </label>
+            }
+          </section>
+          <label class="description-field" for="manual-description">
+            <span class="visually-hidden">描述 *</span>
+            <textarea id="manual-description" rows="6" placeholder="描述 *"
+              [value]="manualDescription" [disabled]="manualSaving || manualCopyId !== null"
+              (input)="manualDescription = $any($event.target).value"></textarea>
+          </label>
+          @if (manualMessage) {
+            <p class="field-hint" role="status">{{ manualMessage }}</p>
+          }
+          <button class="generate-button import-submit" type="button"
+            [disabled]="manualSaving || productId === null" (click)="submitManual()">
+            {{ manualSaving ? '處理中……' : manualCopyId !== null ? '重試檢核' : '儲存並檢核' }}
+          </button>
+        </div>
+      </div>
     </div>
     } @else {
     <div class="tab-panel import-panel" role="tabpanel">
-      <p class="panel-description">已經寫好的文案貼進來，系統會直接檢核。</p>
-
-      <div class="import-layout">
-      <div class="import-main">
-      <div class="import-form">
-        <label class="import-title-field" for="copy-title">
-          <span class="visually-hidden">標題 *</span>
-          <input id="copy-title" type="text" maxlength="100" placeholder="標題 *" [value]="copyTitle" [disabled]="areImportFieldsDisabled()"
-            (input)="updateCopyTitle($any($event.target).value)" />
-        </label>
-        <span class="character-count">{{ copyTitle.length }} / 100</span>
-
-        <section class="selling-points" aria-labelledby="selling-points-heading">
-          <h2 id="selling-points-heading">賣點</h2>
-          @for (point of sellingPoints; track $index; let i = $index) {
-          <label class="selling-point-field" [for]="'selling-point-' + i">
-            <span class="visually-hidden">賣點 {{ i + 1 }} *</span>
-            <input [id]="'selling-point-' + i" type="text" maxlength="100" [placeholder]="'賣點 ' + (i + 1) + ' *'" [disabled]="areImportFieldsDisabled()"
-              [value]="point" (input)="updateSellingPoint(i, $any($event.target).value)" />
-            <span class="character-count">{{ point.length }} / 100</span>
-          </label>
-          }
-        </section>
-
-        <label class="description-field" for="copy-description">
-          <span class="visually-hidden">描述 *</span>
-          <textarea id="copy-description" rows="6" placeholder="描述 *" [value]="description" [disabled]="areImportFieldsDisabled()"
-            (input)="updateDescription($any($event.target).value)"></textarea>
-        </label>
-
-        <div class="upload-row">
-          <label class="upload-button" for="copy-text-file">
-            <span aria-hidden="true">▤</span> 上傳 .txt 帶入文案
-          </label>
-          <input id="copy-text-file" class="file-input" type="file" accept=".txt,text/plain"
+      <div class="import-options">
+        <label class="import-option" for="copy-text-file">
+          <span class="import-option-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h7"/></svg>
+          </span>
+          <span class="import-option-title">上傳單一 TXT</span>
+          <span class="import-option-description">匯入一份文案，確認標題、賣點與描述。</span>
+          <span class="import-option-action">選擇檔案 <span aria-hidden="true">→</span></span>
+          <input id="copy-text-file" type="file" accept=".txt,text/plain"
             (change)="importCopyFile($event)" />
-          <span class="upload-hint">依標題、賣點 1–3、描述標籤填入欄位</span>
-        </div>
-
-        <div class="batch-upload-row">
-          <label class="batch-upload-button" for="batch-copy-files">
-            <span aria-hidden="true">▤</span> 批次匯入
-          </label>
-          <input id="batch-copy-files" class="file-input" type="file" accept=".txt,text/plain" multiple
+        </label>
+        <label class="import-option" for="batch-copy-files">
+          <span class="import-option-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M8 6h12v15H8zM4 17V3h12M11 11h6M11 15h6"/></svg>
+          </span>
+          <span class="import-option-title">批次匯入</span>
+          <span class="import-option-description">選擇多份 TXT，逐份編輯與檢核。</span>
+          <span class="import-option-action">選擇多個檔案 <span aria-hidden="true">→</span></span>
+          <input id="batch-copy-files" type="file" accept=".txt,text/plain" multiple
             (change)="selectBatchFiles($event)" />
-          @if (batchMessage) {
-            <span class="batch-message" role="status">{{ batchMessage }}</span>
-          }
-        </div>
-
-        @if (importMessage) {
+        </label>
+      </div>
+      @if (importMessage) {
         <p class="field-hint" role="status">{{ importMessage }}</p>
-        }
-        @if (isGenerating) {
-        <section class="generation-status" role="status" aria-live="polite">
-          <div class="progress-track" aria-hidden="true">
-            <span class="progress-fill" [style.width.%]="progress"></span>
-          </div>
-          <p><strong>文案檢核中...</strong> 已等待 {{ elapsedSeconds }} 秒</p>
-          <button class="cancel-button" type="button" (click)="cancelGeneration()">
-            <span aria-hidden="true">×</span> 取消
-          </button>
-        </section>
-        } @else {
-        <button class="generate-button import-submit" type="button" [disabled]="!!batchLoadingFile || !!batchSavingFile" (click)="submitForReview()">
-          <span aria-hidden="true">▣</span> 匯入並檢核
-        </button>
-        }
-      </div>
-      </div>
-
-      @if (batchFiles.length > 1) {
+      }
+      @if (batchMessage) {
+        <p class="field-hint" role="status">{{ batchMessage }}</p>
+      }
+      @if (batchFiles.length > 0) {
         <aside class="batch-list-panel" aria-labelledby="batch-list-title">
           <header class="batch-list-heading">
             <div>
               <h2 id="batch-list-title">批次匯入文案清單</h2>
-              <p>已選擇 {{ batchFiles.length }} 個 TXT 檔案</p>
+              <p>請逐份確認後儲存並檢核。</p>
             </div>
             <button class="clear-batch-button" type="button" (click)="clearBatchFiles()">清除</button>
           </header>
           <ul class="batch-file-list">
-            @for (file of batchFiles; track file.name + file.lastModified) {
+            @for (file of batchFiles; track getBatchFileKey(file)) {
               <li>
                 <span class="batch-file-icon" aria-hidden="true">TXT</span>
                 <span class="batch-file-details">
-                  <span class="batch-file-name" [title]="file.name">{{ file.name }}</span>
+                  <span class="batch-file-name">{{ file.name }}</span>
                   @if (batchFileMessages[getBatchFileKey(file)]) {
-                    <span class="batch-file-status" [class.batch-file-error]="isBatchFileError(file)">{{ batchFileMessages[getBatchFileKey(file)] }}</span>
+                    <span class="batch-file-status">{{ batchFileMessages[getBatchFileKey(file)] }}</span>
                   }
                 </span>
-                <button class="batch-save-button" type="button"
-                  [disabled]="!!batchLoadingFile || !!batchSavingFile || activeBatchFileKey !== getBatchFileKey(file) || !isBatchFileDirty(file)"
-                  (click)="saveBatchFile(file)">
-                  {{ batchSavingFile === getBatchFileKey(file) ? '保存中…' : '保存' }}
-                </button>
-                <button class="batch-edit-button" type="button"
-                  [disabled]="!!batchLoadingFile || !!batchSavingFile"
-                  (click)="editBatchFile(file)">
-                  {{ batchLoadingFile === getBatchFileKey(file) ? '解析中…' : '編輯' }}
-                </button>
-                <button class="batch-remove-button" type="button"
-                  [disabled]="batchLoadingFile === getBatchFileKey(file) || batchSavingFile === getBatchFileKey(file)"
-                  [attr.aria-label]="'移除 ' + file.name"
-                  title="移除檔案"
-                  (click)="removeBatchFile(file)">
-                  <svg aria-hidden="true" viewBox="0 0 20 20" focusable="false">
-                    <path d="M4.5 6.5h11l-.8 10.2H5.3L4.5 6.5Z" />
-                    <path d="M3.5 4.5h13M8 4.5V3h4v1.5M8 8.5v5M12 8.5v5" />
-                  </svg>
-                </button>
+                <button class="batch-edit-button" type="button" [disabled]="!!batchLoadingFile || manualSaving"
+                  (click)="editBatchFile(file)">{{ batchLoadingFile === getBatchFileKey(file) ? '解析中…' : '編輯' }}</button>
+                <button class="clear-batch-button" type="button" (click)="removeBatchFile(file)">移除</button>
               </li>
             }
           </ul>
         </aside>
       }
-      </div>
     </div>
     }
   </section>

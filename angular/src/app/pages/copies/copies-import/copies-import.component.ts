@@ -23,7 +23,17 @@ interface ProductDetailsResponse {
   id: number;
   name: string;
   category: string;
+  categoryId: number;
   channel: string;
+  sellingPoints: string[];
+}
+
+interface CopyTemplateOption {
+  id: number;
+  categoryId: number;
+  channel: string;
+  version: number;
+  enabled: boolean;
 }
 
 @Component({
@@ -42,6 +52,10 @@ export class CopiesImportComponent implements OnInit, OnDestroy {
   productName = '';
   productCategory = '';
   productChannel = '';
+  selectedChannel = '';
+  templates: CopyTemplateOption[] = [];
+  isLoadingTemplates = false;
+  templateError = '';
   isLoadingProduct = false;
   productLoadError = '';
 
@@ -59,7 +73,20 @@ export class CopiesImportComponent implements OnInit, OnDestroy {
         this.productName = product.name;
         this.productCategory = product.category;
         this.productChannel = product.channel;
+        const points = Array.isArray(product.sellingPoints) ? product.sellingPoints : [];
+        const initialPoints = [points[0] ?? '', points[1] ?? '', points[2] ?? ''];
+        // 首次建立時提供可編輯的商品資料；描述由使用者或匯入文件提供。
+        this.manualTitle = product.name ?? '';
+        this.manualPoints = [...initialPoints];
+        this.manualBaseline = this.manualSnapshot();
+        this.copyTitle = product.name ?? '';
+        this.sellingPoints = [...initialPoints];
         this.isLoadingProduct = false;
+        if (product.categoryId == null) {
+          this.templateError = '商品缺少類別 ID，無法載入模板。';
+          return;
+        }
+        this.loadTemplates(product.categoryId);
       },
       error: () => {
         this.productLoadError = '無法載入商品資料，請確認後端服務與商品 ID。';
@@ -67,8 +94,57 @@ export class CopiesImportComponent implements OnInit, OnDestroy {
       }
     });
   }
-  activeTab: 'template' | 'import' = 'template';
-  selectedTemplate = 'ecommerce-v1';
+
+  private loadTemplates(categoryId: number): void {
+    this.isLoadingTemplates = true;
+    this.templateError = '';
+    this.templates = [];
+    this.selectedChannel = '';
+
+    this.http.get<CopyTemplateOption[]>('/backend/templates', {
+      params: { categoryId }
+    }).subscribe({
+      next: (templates) => {
+        // 與生成服務一致，每個通路使用版本最高的啟用模板。
+        const byChannel = new Map<string, CopyTemplateOption>();
+        for (const template of templates) {
+          if (!template.enabled || template.categoryId !== categoryId || !template.channel) continue;
+          const key = template.channel.trim().toUpperCase();
+          const previous = byChannel.get(key);
+          if (!previous || template.version > previous.version) {
+            byChannel.set(key, template);
+          }
+        }
+        this.templates = [...byChannel.values()];
+        this.selectedChannel = this.templates.find(template =>
+          template.channel.toUpperCase() === this.productChannel?.trim().toUpperCase()
+        )?.channel ?? '';
+        this.isLoadingTemplates = false;
+      },
+      error: () => {
+        this.isLoadingTemplates = false;
+        this.templateError = '無法載入文案模板，請確認後端服務。';
+      }
+    });
+  }
+
+  channelLabel(channel: string): string {
+    switch (channel.toUpperCase()) {
+      case 'WEBSITE': return '電商';
+      case 'SOCIAL': return '社群';
+      case 'STORE': return '門市';
+      default: return channel;
+    }
+  }
+  activeTab: 'template' | 'manual' | 'import' = 'template';
+  manualTitle = '';
+  manualPoints = ['', '', ''];
+  manualDescription = '';
+  manualSaving = false;
+  manualCopyId: number | null = null;
+  manualMessage = '';
+  private manualBaseline = '';
+  private manualSource: 'MANUAL' | 'IMPORT' = 'MANUAL';
   copyTitle = '';
   sellingPoints = ['', '', ''];
   description = '';
@@ -110,13 +186,99 @@ private async saveCopyToBackend(data: CopyImportData): Promise<void> {
   private elapsedTimer?: ReturnType<typeof setInterval>;
   private progressTimer?: ReturnType<typeof setInterval>;
 
-  selectTab(tab: 'template' | 'import'): void {
+  selectTab(tab: 'template' | 'manual' | 'import'): void {
     this.cancelGeneration();
     this.activeTab = tab;
   }
 
-  updateTemplate(template: string): void {
-    this.selectedTemplate = template;
+  private manualSnapshot(): string {
+    return JSON.stringify([this.manualTitle, this.manualPoints, this.manualDescription]);
+  }
+
+  private applyImportedToManual(data: CopyImportData): boolean {
+    if (this.manualSaving || this.manualCopyId !== null) {
+      this.importMessage = '請先完成目前文案的儲存與檢核。';
+      return false;
+    }
+    if (this.manualSnapshot() !== this.manualBaseline &&
+        !window.confirm('手動輸入已有尚未儲存的內容，是否以文件覆蓋？')) return false;
+    this.manualTitle = data.title ?? '';
+    this.manualPoints = [data.sellingPoints?.[0] ?? '', data.sellingPoints?.[1] ?? '', data.sellingPoints?.[2] ?? ''];
+    this.manualDescription = data.description ?? '';
+    this.manualSource = 'IMPORT';
+    this.manualMessage = '已帶入文件內容，請確認後儲存並檢核。';
+    this.selectTab('manual');
+    return true;
+  }
+
+  async submitManual(): Promise<void> {
+    if (this.manualSaving) return;
+    this.manualMessage = '';
+    if (!this.productId) {
+      this.manualMessage = '請先從商品頁選擇商品。';
+      return;
+    }
+
+    const title = this.manualTitle.trim();
+    const bullets = this.manualPoints.map(point => point.trim());
+    const description = this.manualDescription.trim();
+    if (!title || bullets.some(point => !point) || !description) {
+      this.manualMessage = '請填寫標題、三點賣點與商品描述。';
+      return;
+    }
+
+    this.manualSaving = true;
+    try {
+      if (this.manualCopyId === null) {
+        const response = await fetch(this.copiesApiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            productId: this.productId,
+            source: this.manualSource,
+            title,
+            bullets,
+            description
+          })
+        });
+        const copy = await this.readResponse<{ id: number }>(response);
+        if (!copy.id) throw new Error('後端未回傳文案 ID，請先到文案列表確認是否已建立。');
+        this.manualCopyId = copy.id;
+      }
+
+      const check = await fetch(`${this.copiesApiUrl}/${this.manualCopyId}/check`, {
+        method: 'POST'
+      });
+      await this.readResponse(check);
+      if (this.activeBatchFileKey) {
+        this.batchFiles = this.batchFiles.filter(file => this.getBatchFileKey(file) !== this.activeBatchFileKey);
+        delete this.batchFileMessages[this.activeBatchFileKey];
+        this.activeBatchFileKey = '';
+        if (this.batchFiles.length > 0) {
+          this.manualCopyId = null;
+          this.manualTitle = '';
+          this.manualPoints = ['', '', ''];
+          this.manualDescription = '';
+          this.manualBaseline = this.manualSnapshot();
+          this.manualMessage = '';
+          this.batchMessage = '此份文案已儲存並檢核，請選擇下一份。';
+          this.selectTab('import');
+          return;
+        }
+      }
+      await this.router.navigate(['/copies']);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '操作失敗，請稍後再試。';
+      this.manualMessage = this.manualCopyId === null
+        ? message
+        : `文案已儲存，檢核尚未完成。可重試檢核。 ${message}`;
+    } finally {
+      this.manualSaving = false;
+    }
+  }
+
+  updateTemplate(channel: string): void {
+    this.selectedChannel = channel;
   }
 
   updateCopyTitle(value: string): void {
@@ -199,22 +361,16 @@ private async saveCopyToBackend(data: CopyImportData): Promise<void> {
   async editBatchFile(file: File): Promise<void> {
     const fileKey = this.getBatchFileKey(file);
     this.batchLoadingFile = fileKey;
-    this.activeBatchFileKey = '';
     this.batchFileMessages[fileKey] = '';
     this.importMessage = '';
 
     try {
       const result = await this.parseCopyFile(file);
 
-      this.copyTitle = result.title ?? '';
-      this.sellingPoints = [
-        result.sellingPoints[0] ?? '',
-        result.sellingPoints[1] ?? '',
-        result.sellingPoints[2] ?? ''
-      ];
-      this.description = result.description ?? '';
-      this.activeBatchFileKey = fileKey;
-      this.batchFileMessages[fileKey] = '已帶入左側欄位';
+      if (this.applyImportedToManual(result)) {
+        this.activeBatchFileKey = fileKey;
+        this.batchFileMessages[fileKey] = '已帶入手動輸入';
+      }
     } catch (error) {
       this.batchFileMessages[fileKey] = error instanceof Error
         ? error.message
@@ -357,25 +513,9 @@ private async saveCopyToBackend(data: CopyImportData): Promise<void> {
 
     try {
       const result = await this.parseCopyFile(file);
-
-      this.copyTitle = result.title ?? '';
-      this.sellingPoints = [
-        result.sellingPoints[0] ?? '',
-        result.sellingPoints[1] ?? '',
-        result.sellingPoints[2] ?? ''
-      ];
-      this.description = result.description ?? '';
-
-      const missing: string[] = [];
-      if (!this.copyTitle.trim()) missing.push('標題');
-      this.sellingPoints.forEach((point, index) => {
-        if (!point.trim()) missing.push(`賣點 ${index + 1}`);
-      });
-      if (!this.description.trim()) missing.push('描述');
-
-      this.importMessage = missing.length
-        ? `檔案已解析；以下欄位沒有內容：${missing.join('、')}`
-        : '文案已由後端解析並帶入欄位';
+      if (this.applyImportedToManual(result)) {
+        this.activeBatchFileKey = '';
+      }
     } catch (error) {
       this.importMessage = error instanceof Error
         ? error.message
@@ -508,15 +648,15 @@ private async saveCopyToBackend(data: CopyImportData): Promise<void> {
   }
 
   startGeneration(): void {
-    if (this.isGenerating) return;
+    if (this.productId === null || this.isLoadingTemplates ||
+        !this.templates.some(template => template.channel === this.selectedChannel)) return;
 
-    this.isGenerating = true;
-    this.elapsedSeconds = 0;
-    this.progress = 4;
-    this.elapsedTimer = setInterval(() => this.elapsedSeconds += 1, 1000);
-    this.progressTimer = setInterval(() => {
-      this.progress = Math.min(this.progress + 1.5, 92);
-    }, 300);
+    void this.router.navigate(['/copies-create'], {
+      queryParams: {
+        productId: this.productId,
+        channel: this.selectedChannel
+      }
+    });
   }
 
   cancelGeneration(): void {

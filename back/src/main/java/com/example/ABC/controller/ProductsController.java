@@ -53,7 +53,7 @@ public class ProductsController {
         return ResponseEntity.ok(new ProductDetailsResponse(
             product.getId(), product.getName(), product.getCategory().getName(),
             product.getChannel(), product.getSpec(), product.getIngredients(),
-            product.getOrigin(), product.getSellingPoints()));
+            product.getOrigin(), product.getSellingPoints(), product.getCategory().getId()));
     }
 
     @PostMapping(
@@ -143,7 +143,7 @@ public class ProductsController {
 
     public record ProductDetailsResponse(
         Long id, String name, String category, String channel, String spec,
-        String ingredients, String origin, List<String> sellingPoints) { }
+        String ingredients, String origin, List<String> sellingPoints, Long categoryId) { }
 
     public interface ProductDetailsRequest {
         String name(); String category(); String channel(); String spec();
