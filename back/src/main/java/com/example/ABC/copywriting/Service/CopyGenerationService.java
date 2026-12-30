@@ -2,8 +2,13 @@ package com.example.ABC.copywriting.Service;
 
 
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
+import com.example.ABC.copycompliance.compliance.ComplianceCheckService;
+import com.example.ABC.copycompliance.compliance.CopyText;
+import com.example.ABC.copycompliance.compliance.RiskLevel;
 import com.example.ABC.copywriting.Dto.GenerateCopyRequest;
 import com.example.ABC.copywriting.Dto.GeneratedCopyResponse;
 import com.example.ABC.copywriting.Prompt.CopyPromptBuilder;
@@ -30,6 +35,7 @@ public class CopyGenerationService {
     private final CopyPromptBuilder copyPromptBuilder;
     private final OpenRouterClient openRouterClient;
     private final LlmCopyContentParser llmCopyContentParser;
+    private final ComplianceCheckService complianceCheckService;
     
     public CopyGenerationService(ProductRepository productRepository,
     		CopyTemplateRepository copyTemplateRepository,
@@ -37,7 +43,8 @@ public class CopyGenerationService {
     		CopyVersionRepository copyVersionRepository,
     		CopyPromptBuilder copyPromptBuilder,
     		OpenRouterClient openRouterClient,
-    		LlmCopyContentParser llmCopyContentParser) {
+    		LlmCopyContentParser llmCopyContentParser,
+    		ComplianceCheckService complianceCheckService) {
     	this.productRepository=productRepository;
     	this.copyTemplateRepository=copyTemplateRepository;
     	this.copyRepository=copyRepository;
@@ -45,6 +52,7 @@ public class CopyGenerationService {
     	this.copyPromptBuilder=copyPromptBuilder;
     	this.openRouterClient=openRouterClient;
     	this.llmCopyContentParser=llmCopyContentParser;
+    this.complianceCheckService=complianceCheckService;
     }
     
     @Transactional
@@ -70,6 +78,27 @@ public class CopyGenerationService {
         
         var generatedContent =
         llmCopyContentParser.parse(llmResult.content());
+        
+        CopyText copyText = new CopyText(
+                generatedContent.title(),
+                generatedContent.bullets(),
+                generatedContent.description()
+        );
+
+        var findings = complianceCheckService.check(
+                categoryId,
+                copyText
+        );
+
+        boolean hasHighRisk = findings.stream()
+                .anyMatch(f -> f.riskLevel() == RiskLevel.HIGH);
+
+        if (hasHighRisk) {
+            throw new ResponseStatusException(
+            		HttpStatus.UNPROCESSABLE_CONTENT,
+                    "生成文案含高風險內容，請重新生成或調整商品資料"
+            );
+        }
         
         
         // 4. 建立文案主表。save 後可取得資料庫產生的 copyId。
