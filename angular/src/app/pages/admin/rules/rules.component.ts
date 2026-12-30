@@ -158,14 +158,34 @@ export class RulesComponent implements OnInit {
           !pattern || !this.levels.includes(riskLevel) || !legalBasis || !reason) throw new Error('CSV 第 ' + (index + 2) + ' 列資料不完整或格式錯誤');
         return { ruleCode, categoryId: category.id, matchType, pattern, riskLevel, legalBasis, reason, suggestion };
       });
-      for (const item of inputs) {
-        const saved = this.unwrap(await firstValueFrom(this.api.create(item)));
-        this.rules = [saved, ...this.rules];
-        count++;
+
+      // 在呼叫批次 API 前先指出 CSV 內部的重複代碼，避免只顯示後端通用錯誤。
+      const firstRowByCode = new Map<string, number>();
+      for (const [index, item] of inputs.entries()) {
+        const normalizedCode = item.ruleCode.trim().toLocaleUpperCase();
+        const firstRow = firstRowByCode.get(normalizedCode);
+        if (firstRow !== undefined) {
+          throw new Error(`CSV 第 ${index + 2} 列的 ruleCode「${item.ruleCode}」與第 ${firstRow} 列重複，整批未匯入。`);
+        }
+        firstRowByCode.set(normalizedCode, index + 2);
       }
-      this.notice = '已匯入 ' + count + ' 筆規則';
+
+      // 已載入的規則可先攔截常見的資料庫重複代碼，並指出 CSV 列號。
+      const existingCodes = new Set(this.rules.map(rule => rule.ruleCode.trim().toLocaleUpperCase()));
+      for (const [index, item] of inputs.entries()) {
+        if (existingCodes.has(item.ruleCode.trim().toLocaleUpperCase())) {
+          throw new Error(`CSV 第 ${index + 2} 列的 ruleCode「${item.ruleCode}」已存在，整批未匯入。`);
+        }
+      }
+
+      const response = await firstValueFrom(this.api.createBatch(inputs));
+      const savedRules = this.unwrap(response);
+
+      this.rules = [...savedRules, ...this.rules];
+      this.notice = `已匯入 ${savedRules.length} 筆規則`;
     } catch (error) {
-      this.error = '已匯入 ' + count + ' 筆。' + this.errorMessage(error);
+      this.error = this.csvImportErrorMessage(error);
+      this.notice = '';
     } finally {
       this.busy = false;
     }
@@ -201,6 +221,26 @@ export class RulesComponent implements OnInit {
   private errorMessage(error: unknown): string {
     const detail = error as { error?: { message?: string }; message?: string; status?: number };
     return detail?.error?.message || (detail?.status === 0 ? '無法連線至後端，請稍後重試' : detail?.message || '操作失敗');
+  }
+
+  private csvImportErrorMessage(error: unknown): string {
+    const detail = error as {
+      error?: { message?: string } | string;
+      message?: string;
+      status?: number;
+    };
+    const serverMessage = typeof detail?.error === 'string'
+      ? detail.error
+      : detail?.error?.message;
+
+    if (detail?.status === 0) return '無法連線至後端，CSV 尚未匯入，請確認服務後重試。';
+    if (detail?.status === 409) {
+      return serverMessage || 'CSV 匯入失敗：ruleCode 已存在，整批未匯入。';
+    }
+    if (detail?.status && detail.status >= 500) {
+      return 'CSV 批次匯入未完成。可能有 ruleCode 已存在或其他資料庫錯誤；請重新載入規則清單確認後再試。';
+    }
+    return serverMessage || detail?.message || 'CSV 匯入失敗，請確認檔案內容後重試。';
   }
 
   private emptyRule() {

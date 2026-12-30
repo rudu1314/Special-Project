@@ -51,6 +51,14 @@ export class ComplianceRuleService {
     return this.http.post<ApiResponse<ComplianceRuleResponse>>(this.url, rule);
   }
 
+  // 批次新增 （對應 POST /api/v1/rules/batch）
+  createBatch( rules: RuleInput[],): Observable<ApiResponse<ComplianceRuleResponse[]>> {
+  return this.http.post<ApiResponse<ComplianceRuleResponse[]>>(
+    `${this.url}/batch`,
+    rules,
+  );
+}
+
   // 修改（對應 PUT /api/v1/rules?id=...）
   update(id: number, rule: RuleInput & { enabled: boolean }): Observable<ApiResponse<ComplianceRuleResponse>> {
     return this.http.put<ApiResponse<ComplianceRuleResponse>>(this.url, rule, { params: { id } });
