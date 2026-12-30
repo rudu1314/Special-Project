@@ -78,14 +78,26 @@ export class CopiesDetailComponent implements OnInit {
 
 // 狀態篩選
 statusFilter = '全部';
-
-// 篩選後的文案
+// 搜尋關鍵字
+searchKeyword = '';
+// 搜尋及狀態篩選後的文案
 get filteredRows(): CopyListItem[] {
-  if (this.statusFilter === '全部') {
-    return this.rows;
-  }
+  const keyword = this.searchKeyword.trim().toLowerCase();
 
-  return this.rows.filter(row => row.status === this.statusFilter);
+  return this.rows.filter(row => {
+    // 狀態篩選
+    const matchesStatus =
+      this.statusFilter === '全部' ||
+      row.status === this.statusFilter;
+
+    // 品名或文案標題搜尋
+    const matchesKeyword =
+      !keyword ||
+      row.productName.toLowerCase().includes(keyword) ||
+      row.title.toLowerCase().includes(keyword);
+
+    return matchesStatus && matchesKeyword;
+  });
 }
 
 // 目前頁面要顯示的文案
@@ -117,7 +129,12 @@ onStatusFilterChange(event: Event): void {
   this.statusFilter = select.value;
   this.currentPage = 1;
 }
-
+// 搜尋時回到第一頁
+onSearchChange(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  this.searchKeyword = input.value;
+  this.currentPage = 1;
+}
 // 上一頁
 previousPage(): void {
   if (this.currentPage > 1) {

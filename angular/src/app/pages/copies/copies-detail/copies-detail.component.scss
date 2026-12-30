@@ -112,7 +112,35 @@ button {
     font-size: 12px;
   }
 }
+/* 搜尋文案欄位 */
+.search-filter {
+  display: block;
+  flex: 1;
+  max-width: 320px;
+  min-width: 180px;
 
+  input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid #bdc9d9;
+    border-radius: 8px;
+    outline-color: #7536e8;
+    background: #fff;
+    color: #303744;
+    font: inherit;
+    font-size: 12px;
+
+    &::placeholder {
+      color: #9aa5b5;
+    }
+
+    &:focus {
+      border-color: #7536e8;
+      box-shadow: 0 0 0 2px rgb(117 54 232 / 10%);
+    }
+  }
+}
 .select-arrow {
   position: absolute;
   top: 50%;
@@ -478,6 +506,14 @@ button {
   .export-button {
     width: 100%;
   }
+  .toolbar {
+  flex-wrap: wrap;
+}
+
+.search-filter {
+  flex: 1 1 100%;
+  max-width: none;
+}
 }
 /* 修改文案按鈕 */
 .edit-rejected-button {
