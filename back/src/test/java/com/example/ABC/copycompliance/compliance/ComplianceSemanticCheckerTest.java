@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.example.ABC.copycompliance.common.exception.LlmBadResponseException;
 import com.example.ABC.copycompliance.compliance.dto.LlmCheckResult;
 import com.example.ABC.copycompliance.compliance.dto.LlmFinding;
+import com.example.ABC.copycompliance.llm.LlmImage;
 import com.example.ABC.copycompliance.llm.LlmJsonCaller;
 import com.example.ABC.copycompliance.llm.LlmOptions;
 
@@ -139,7 +140,7 @@ class ComplianceSemanticCheckerTest {
 
         ArgumentCaptor<String> userPrompt = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<LlmOptions> options = ArgumentCaptor.forClass(LlmOptions.class);
-        verify(llmJsonCaller).call(anyString(), userPrompt.capture(), options.capture(),
+        verify(llmJsonCaller).call(anyString(), userPrompt.capture(), any(), options.capture(),
                 eq(LlmCheckResult.class), any());
 
         assertEquals(0.0, options.getValue().temperature());
@@ -158,7 +159,7 @@ class ComplianceSemanticCheckerTest {
     @Test
     @DisplayName("LLM 呼叫失敗時例外往上拋，不吞掉（呼叫端負責降級）")
     void propagatesLlmFailure() {
-        when(llmJsonCaller.call(anyString(), anyString(), any(LlmOptions.class),
+        when(llmJsonCaller.call(anyString(), anyString(), any(), any(LlmOptions.class),
                 eq(LlmCheckResult.class), any()))
                 .thenThrow(new LlmBadResponseException("AI 回應格式錯誤，請再試一次"));
 
@@ -166,8 +167,98 @@ class ComplianceSemanticCheckerTest {
                 () -> checker.check(copy, "法規摘要", List.of()));
     }
 
+    @Test
+    @DisplayName("商品圖風險保留：IMAGE 沒有文案欄位，不可被當格式不完整丟棄")
+    void keepsImageFindings() {
+        stubReturning(new LlmCheckResult(List.of(
+                finding("IMAGE", null, "穩定血壓", "HIGH"),
+                finding("IMAGE", null, "醫師推薦", "MEDIUM"),
+                finding("DESCRIPTION", null, "有助降血壓", "HIGH"))));
+
+        List<ComplianceFinding> findings = checker.check(copy, "法規摘要", List.of());
+
+        assertEquals(3, findings.size());
+        assertEquals(ComplianceField.IMAGE, findings.get(0).field());
+        assertNull(findings.get(0).bulletIndex());
+        assertEquals("穩定血壓", findings.get(0).matchedText());
+        assertEquals(ComplianceField.IMAGE, findings.get(1).field());
+        assertEquals("醫師推薦", findings.get(1).matchedText());
+    }
+
+
+    @Test
+    @DisplayName("2026-12-29 log 回歸：賣點文字在描述欄、模型全標 BULLET[0]，兩筆保留並校正欄位")
+    void keepsFindingsWhenModelMislabelsField() {
+        CopyText descOnly = new CopyText("雙韻綠茶", List.of(),
+                "身體輕盈到想原地轉圈，吃完大餐也能輕鬆走出餐廳。");
+        stubReturning(new LlmCheckResult(List.of(
+                new LlmFinding("BULLET", 0, "身體輕盈到想原地轉圈", "MEDIUM",
+                        "準則第4條第3款", "暗示改變人體生理功能", "飲用後口感清爽。"),
+                new LlmFinding("BULLET", 0, "吃完大餐也能輕鬆走出餐廳", "MEDIUM",
+                        "準則第4條第3款", "暗示改變人體生理功能", "餐後飲用，提供清新口感。"))));
+
+        List<ComplianceFinding> findings = checker.check(descOnly, "法規摘要", List.of());
+
+        assertEquals(2, findings.size());
+        assertEquals(ComplianceField.DESCRIPTION, findings.get(0).field());
+        assertNull(findings.get(0).bulletIndex());
+        assertEquals(0, findings.get(0).start());
+        assertEquals(ComplianceField.DESCRIPTION, findings.get(1).field());
+        assertTrue(findings.get(1).start() > findings.get(0).end());
+    }
+
+    @Test
+    @DisplayName("bulletIndex 標錯時自動校正到正確賣點")
+    void correctsWrongBulletIndex() {
+        stubReturning(new LlmCheckResult(List.of(
+                finding("BULLET", 0, "清爽酸甜", "HINT"))));
+
+        List<ComplianceFinding> findings = checker.check(copy, "法規摘要", List.of());
+
+        assertEquals(1, findings.size());
+        assertEquals(1, findings.get(0).bulletIndex());
+    }
+
+    @Test
+    @DisplayName("附商品圖：同一次呼叫回傳圖上轉錄文字，保留換行，findings 不受影響")
+    void returnsImageTextWithFindings() {
+        stubReturning(new LlmCheckResult(List.of(
+                finding("IMAGE", null, "穩定血壓", "HIGH")),
+                "台南青仁黑豆茶\n穩定血壓\n無咖啡因"));
+
+        ComplianceSemanticChecker.SemanticCheckOutcome outcome = checker.checkWithImageText(
+                copy, "法規摘要", List.of(), new LlmImage(new byte[]{1, 2, 3}, "image/png"));
+
+        assertEquals("台南青仁黑豆茶\n穩定血壓\n無咖啡因", outcome.imageText());
+        assertEquals(1, outcome.findings().size());
+        assertEquals(ComplianceField.IMAGE, outcome.findings().get(0).field());
+    }
+
+    @Test
+    @DisplayName("附商品圖但圖上無文字（模型回空字串或沒回）：imageText 為空字串")
+    void returnsEmptyImageTextWhenNoTextOnImage() {
+        stubReturning(new LlmCheckResult(List.of(), null));
+
+        ComplianceSemanticChecker.SemanticCheckOutcome outcome = checker.checkWithImageText(
+                copy, "法規摘要", List.of(), new LlmImage(new byte[]{1}, "image/png"));
+
+        assertEquals("", outcome.imageText());
+        assertTrue(outcome.findings().isEmpty());
+    }
+
+    @Test
+    @DisplayName("沒附商品圖：imageText 為 null，不顯示圖上文字區塊")
+    void returnsNullImageTextWithoutImage() {
+        stubReturning(new LlmCheckResult(List.of(), "模型不該回的文字"));
+
+        ComplianceSemanticChecker.SemanticCheckOutcome outcome =
+                checker.checkWithImageText(copy, "法規摘要", List.of(), null);
+
+        assertNull(outcome.imageText());
+    }
+
     private void stubReturning(LlmCheckResult result) {
-        when(llmJsonCaller.call(anyString(), anyString(), any(LlmOptions.class),
+        when(llmJsonCaller.call(anyString(), anyString(), any(), any(LlmOptions.class),
                 eq(LlmCheckResult.class), any())).thenReturn(result);
     }
 

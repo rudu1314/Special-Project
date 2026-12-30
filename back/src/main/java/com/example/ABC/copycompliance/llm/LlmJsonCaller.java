@@ -31,6 +31,10 @@ public class LlmJsonCaller {
         this.jsonMapper = jsonMapper;
     }
 
+    public String modelName() {
+        return llmClient.modelName();
+    }
+
     public <T> T call(String systemPrompt, String userPrompt, LlmOptions options, Class<T> type, Predicate<T> isValid) {
         return call(systemPrompt, userPrompt, null, options, type, isValid);
     }

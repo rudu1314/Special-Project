@@ -27,8 +27,8 @@ import com.example.ABC.repository.ComplianceRuleRepository;
 /** 依品類挑出少量法規條文和已審核案例，避免把整部法規送進 LLM。 */
 @Service
 public class ComplianceContextService {
-    private static final int MAX_ARTICLES = 4;
-    private static final int MAX_CASES = 2;
+    private static final int MAX_ARTICLES = 3;
+    private static final int MAX_CASES = 1;
     private static final Pattern HAN_RUN = Pattern.compile("\\p{IsHan}+");
     private static final Pattern LATIN_WORD = Pattern.compile("[A-Za-z0-9]{3,}");
 
@@ -146,7 +146,7 @@ public class ComplianceContextService {
         StringBuilder text = new StringBuilder("品類：").append(category.getName()).append('\n');
         if (category.getLegalSummary() != null && !category.getLegalSummary().isBlank()) {
             text.append("品類法規摘要（資料庫）：\n")
-                    .append(limit(category.getLegalSummary(), 1800)).append("\n\n");
+                    .append(limit(category.getLegalSummary(), 400)).append("\n\n");
         }
         text.append("本次從資料庫取出的相關法規條文：\n");
         for (LawArticleEntity article : articles) {
@@ -154,23 +154,23 @@ public class ComplianceContextService {
             text.append("- 《").append(lawName).append("》 ")
                     .append(nullToEmpty(article.getChapterTitle())).append(' ')
                     .append(nullToEmpty(article.getArticleNo())).append("：")
-                    .append(limit(article.getArticleContent(), 1200)).append('\n');
+                    .append(limit(article.getArticleContent(), 400)).append('\n');
         }
         if (cases.isEmpty()) {
             text.append("\n已審核案例：目前此品類沒有已審核案例；不得自行假設案例。\n");
         } else {
             text.append("\n已審核案例（僅供判斷參考）：\n");
             for (ComplianceCase c : cases) {
-                text.append("- 案例：").append(limit(c.getCaseTitle(), 120)).append("；情境：")
-                        .append(limit(c.getScenario(), 500)).append("；風險：")
+                text.append("- 案例：").append(limit(c.getCaseTitle(), 80)).append("；情境：")
+                        .append(limit(c.getScenario(), 150)).append("；風險：")
                         .append(nullToEmpty(c.getRiskLevel())).append("；法規依據：")
-                        .append(limit(c.getLegalBasis(), 240));
+                        .append(limit(c.getLegalBasis(), 100));
                 if (c.getLawArticle() != null) {
                     text.append("（關聯法條：").append(nullToEmpty(c.getLawArticle().getArticleNo())).append('）');
                 }
                 text.append("；原因：")
-                        .append(limit(c.getReason(), 300)).append("；合規改寫：")
-                        .append(limit(c.getSafeRewrite(), 300)).append('\n');
+                        .append(limit(c.getReason(), 120)).append("；合規改寫：")
+                        .append(limit(c.getSafeRewrite(), 120)).append('\n');
             }
         }
         return text.toString();

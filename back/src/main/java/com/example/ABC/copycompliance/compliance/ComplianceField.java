@@ -7,5 +7,7 @@ package com.example.ABC.copycompliance.compliance;
 public enum ComplianceField {
     TITLE,
     BULLET,
-    DESCRIPTION
+    DESCRIPTION,
+    /** 商品圖上的文字或畫面意象 */
+    IMAGE
 }

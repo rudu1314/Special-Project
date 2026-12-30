@@ -30,9 +30,9 @@
                   {{ row.productName }}
                 </a>
               </td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
+              <td>{{ row.submittedByName || '—' }}</td>
+              <td>{{ formatDateTime(row.submittedAt) }}</td>
+              <td>{{ row.mediumRiskCount ?? 0 }}</td>
             </tr>
           } @empty {
             <tr>

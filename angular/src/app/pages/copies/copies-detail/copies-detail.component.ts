@@ -56,6 +56,10 @@ interface ImportedCopy {
 export class CopiesDetailComponent implements OnInit {
   rows: CopyListItem[] = [];
   selectedCopy: CopyListItem | null = null;
+
+  // 分頁設定
+  currentPage = 1;
+  readonly pageSize = 10;
   isLoading = false;
   loadError = '';
   rejectionReason = '';
@@ -70,6 +74,61 @@ export class CopiesDetailComponent implements OnInit {
 
   constructor(private http: HttpClient) {}
 
+  // 狀態篩選
+  statusFilter = '全部';
+
+  // 篩選後的文案
+  get filteredRows(): CopyListItem[] {
+    if (this.statusFilter === '全部') {
+      return this.rows;
+    }
+
+    return this.rows.filter((row) => row.status === this.statusFilter);
+  }
+
+  // 目前頁面要顯示的文案
+  get paginatedRows(): CopyListItem[] {
+    const start = (this.currentPage - 1) * this.pageSize;
+    return this.filteredRows.slice(start, start + this.pageSize);
+  }
+
+  // 總頁數
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.filteredRows.length / this.pageSize));
+  }
+
+  // 目前顯示的第一筆
+  get pageStart(): number {
+    return this.filteredRows.length === 0
+      ? 0
+      : (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  // 目前顯示的最後一筆
+  get pageEnd(): number {
+    return Math.min(this.currentPage * this.pageSize, this.filteredRows.length);
+  }
+
+  // 切換狀態時回到第一頁
+  onStatusFilterChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.statusFilter = select.value;
+    this.currentPage = 1;
+  }
+
+  // 上一頁
+  previousPage(): void {
+    if (this.currentPage > 1) {
+      this.currentPage--;
+    }
+  }
+
+  // 下一頁
+  nextPage(): void {
+    if (this.currentPage < this.totalPages) {
+      this.currentPage++;
+    }
+  }
   ngOnInit(): void {
     this.loadCopies();
   }
@@ -79,7 +138,7 @@ export class CopiesDetailComponent implements OnInit {
     this.http.get<CopyApiResponse[]>(this.apiUrl).subscribe({
       next: (data) => {
         this.rows = data.map((copy) => this.mapApiCopy(copy));
-
+        this.currentPage = 1;
         // 保留原本匯入功能的暫存資料
         const pendingCopies = sessionStorage.getItem(this.pendingCopiesKey);
 
@@ -131,7 +190,7 @@ export class CopiesDetailComponent implements OnInit {
       medium: 0,
       hints: 0,
       passed: copy.status === 'APPROVED' || copy.status === 'CHECKED',
-      updatedAt: '—',
+      updatedAt: copy.updatedAt ? this.formatDateTime(copy.updatedAt) : '—',
       sellingPoints: [],
       description: '',
     };
@@ -158,6 +217,7 @@ export class CopiesDetailComponent implements OnInit {
           description: copy.description ?? '',
           isDatabaseRecord: true,
         }));
+        this.currentPage = 1;
         this.selectedCopy = null;
         this.isLoading = false;
         sessionStorage.removeItem(this.rowsStorageKey);

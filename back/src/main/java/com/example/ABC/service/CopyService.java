@@ -4,10 +4,14 @@ package com.example.ABC.service;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
+import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
+import com.example.ABC.entity.User;
+import com.example.ABC.repository.UserRepository;
 import com.example.ABC.dto.CopyCheckResponse;
 import com.example.ABC.dto.CopyListResponse;
 import com.example.ABC.dto.CopyRequest;
@@ -33,19 +37,22 @@ public class CopyService {
     private final ComplianceFindingRepository findingRepository;
     private final ComplianceRuleRepository ruleRepository;
     private final ProductRepository productRepository;
-
+    private final UserRepository userRepository;
+    
     public CopyService(
             CopyRepository copyRepository,
             CopyVersionRepository copyVersionRepository,
             ComplianceFindingRepository findingRepository,
             ComplianceRuleRepository ruleRepository,
-            ProductRepository productRepository) {
+            ProductRepository productRepository,
+            UserRepository userRepository) {
 
         this.copyRepository = copyRepository;
         this.copyVersionRepository = copyVersionRepository;
         this.findingRepository = findingRepository;
         this.ruleRepository = ruleRepository;
         this.productRepository = productRepository;
+        this.userRepository = userRepository;
     }
 
     // 查詢所有商品文案
@@ -54,24 +61,41 @@ public class CopyService {
         return copyRepository.findAll();
     }
 
-    // 提供前端使用的文案清單
+ // 提供前端使用的文案清單
     @Transactional(readOnly = true)
     public List<CopyListResponse> getCopyList() {
 
         return copyRepository.findAll().stream()
                 .map(copy -> {
+
                     CopyVersion version = copyVersionRepository
                             .findByCopyIdAndVersionNo(
                                     copy.getId(),
                                     copy.getCurrentVersion())
                             .orElse(null);
 
+                    // 取得送審人姓名
+                    String submittedByName =
+                            copy.getSubmittedBy() != null
+                                    ? copy.getSubmittedBy().getName()
+                                    : null;
+
+                    // 計算目前版本的中風險數量
+                    Long mediumRiskCount = version != null
+                            ? findingRepository.countByCopyVersion_IdAndRiskLevel(
+                                    version.getId(), "MEDIUM")
+                            : 0L;
+
                     return new CopyListResponse(
                             copy.getId(),
                             copy.getProduct().getName(),
                             version != null ? version.getTitle() : "",
                             copy.getStatus(),
-                            copy.getCurrentVersion()
+                            copy.getCurrentVersion(),
+                            copy.getUpdatedAt(),
+                            submittedByName,
+                            copy.getSubmittedAt(),
+                            mediumRiskCount
                     );
                 })
                 .toList();
@@ -350,7 +374,20 @@ public class CopyService {
         // 整理檢核結果回傳前端
         return getCopyCheckResponse(copy, version);
     }
+ // 查詢指定版本的法規檢核結果（FR-10）
+    @Transactional(readOnly = true)
+    public CopyCheckResponse getVersionCheckResult(
+            Long copyId, Integer versionNo) {
 
+        Copy copy = getCopyById(copyId);
+
+        CopyVersion version = copyVersionRepository
+                .findByCopyIdAndVersionNo(copyId, versionNo)
+                .orElseThrow(() ->
+                        new RuntimeException("找不到指定的文案版本"));
+
+        return getCopyCheckResponse(copy, version);
+    }
     // 整理法規檢核結果
     private CopyCheckResponse getCopyCheckResponse(
             Copy copy,
@@ -399,7 +436,7 @@ public class CopyService {
         );
     }
 
-    // 送審前檢查目前版本的高風險項目
+ // 送審前檢查目前版本的高風險項目
     public Copy submitForReview(Long id) {
 
         Copy copy = getCopyById(id);
@@ -420,6 +457,26 @@ public class CopyService {
                     "目前文案狀態不允許送審");
         }
 
+        // 取得目前登入者
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getName())) {
+            throw new IllegalStateException("請先登入才能送審");
+        }
+
+        // 使用 JWT 中的 Email 查詢使用者
+        String email = authentication.getName();
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new RuntimeException("找不到目前登入的使用者"));
+
+        // 記錄送審人及送審時間
+        copy.setSubmittedBy(user);
+        copy.setSubmittedAt(LocalDateTime.now());
         copy.setStatus("SUBMITTED");
 
         return copyRepository.save(copy);

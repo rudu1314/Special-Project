@@ -27,15 +27,18 @@
   <section class="toolbar" aria-label="文案篩選">
     <label class="status-filter">
       <span class="visually-hidden">依狀態篩選</span>
-      <select>
-        <option>狀態</option>
-        <option>已核准</option>
-        <option>已檢核</option>
+      <select [value]="statusFilter" (change)="onStatusFilterChange($event)">
+        <option value="全部">全部狀態</option>
+        <option value="已核准">已核准</option>
+        <option value="已檢核">已檢核</option>
+        <option value="草稿">草稿</option>
+        <option value="審核中">審核中</option>
+        <option value="已退回">已退回</option>
       </select>
       <span class="select-arrow" aria-hidden="true"></span>
     </label>
 
-    <span class="copy-count">共 {{ rows.length }} 筆</span>
+    <span class="copy-count">共 {{ filteredRows.length }} 筆</span>
   </section>
 
   @if (loadError) {
