@@ -118,7 +118,7 @@ public class ComplianceRuleService {
 		Category category = categoryRepository.findById(request.categoryId()).
 				orElseThrow(() -> new BizException(
 						RspCode.NOT_FOUND,
-						"Category not found:" + request.categoryId()));
+						"品項類別編號不存在：" + request.categoryId()));
 		
 		// 新增 ComplianceRule ，設定好資料後儲存至資料庫
 		ComplianceRule rule = new ComplianceRule();
@@ -152,7 +152,7 @@ public class ComplianceRuleService {
 	public AppResponse<ComplianceRuleResponse> updateRuleEnabled(
 			Long id, Boolean enabled){
 		ComplianceRule rule = complianceRuleRepository.findById(id).
-				orElseThrow(() -> new BizException(RspCode.NOT_FOUND, "ComplianceRule not found: " + id));
+				orElseThrow(() -> new BizException(RspCode.NOT_FOUND, "找不到對應id的法規規則：" + id));
 		
 		rule.setEnabled(enabled);
 		ComplianceRule savedRule = complianceRuleRepository.save(rule);
@@ -169,7 +169,7 @@ public class ComplianceRuleService {
 		validatePattern(request.matchType(), request.pattern());
 		
 		ComplianceRule rule = complianceRuleRepository.findById(id).
-				orElseThrow(() -> new BizException(RspCode.NOT_FOUND, "ComplianceRule not found: " + id));
+				orElseThrow(() -> new BizException(RspCode.NOT_FOUND, "找不到對應id的法規規則：" + id));
 		
 		// 根據 request 更新 rule 欄位
 		// ruleCode 若已被其他規則使用，回傳重複錯誤
@@ -177,14 +177,14 @@ public class ComplianceRuleService {
 		        request.ruleCode(), id)) {
 		    throw new BizException(
 		            RspCode.DUPLICATE_ERROR,
-		            "ruleCode already exists: " + request.ruleCode());
+		            "ruleCode 已經存在: " + request.ruleCode());
 		}
 
 		// 依 categoryId 查找分類
 		Category category = categoryRepository.findById(request.categoryId())
 		        .orElseThrow(() -> new BizException(
 		                RspCode.NOT_FOUND,
-		                "Category not found: " + request.categoryId()));
+		                "品項類別編號不存在：" + request.categoryId()));
 
 		// 將 request 欄位套用到既有 rule
 		rule.setRuleCode(request.ruleCode());
